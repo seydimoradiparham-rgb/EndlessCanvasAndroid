@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.CheckBox
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -231,11 +232,120 @@ class MainActivity : Activity() {
         zoomRow.addView(roundButton("−", "Zoom out") { drawing.zoomBy(0.75f) })
         zoomRow.addView(roundButton("+", "Zoom in") { drawing.zoomBy(1.33f) })
         dock.addView(zoomRow)
+
+        val proRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
+        proRow.addView(toolButton("✒  Brushes", "Brush library") { brushLibrary(drawing) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        proRow.addView(toolButton("◉  Palette", "Color palette") { paletteDialog(drawing) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        proRow.addView(toolButton("⚙  Studio", "Studio settings") { studioSettings(drawing) }, LinearLayout.LayoutParams(0, dp(40), 1f))
+        dock.addView(proRow)
         root.addView(dock, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(12)) })
         setContentView(root)
         styleTools()
     }
 
+
+    private fun brushLibrary(drawing: InfiniteCanvasView) {
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), dp(6), dp(6), dp(6)) }
+        val presets = drawing.brushPresets()
+        presets.forEach { preset ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = rounded(if (drawing.currentPreset() == preset) SOFT else Color.WHITE, 14)
+                setOnClickListener {
+                    drawing.setBrushPreset(preset)
+                    styleTools()
+                    ToastMessage.show(this@MainActivity, preset.title + " selected")
+                    (scroll.parent as? android.view.ViewGroup)?.let { (it.parent as? android.view.ViewGroup)?.let { parent -> parent.removeView(it) } }
+                }
+            }
+            item.addView(text(preset.symbol, 23f, INK, true), LinearLayout.LayoutParams(dp(42), dp(42)))
+            val name = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            name.addView(text(preset.title, 13f, INK, true))
+            name.addView(text("Tap to select", 10f, MUTED, false))
+            item.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
+            val preview = object : View(this@MainActivity) {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = INK
+                    strokeCap = android.graphics.Paint.Cap.ROUND
+                    strokeWidth = dp(3).toFloat() * preset.widthFactor
+                    alpha = preset.opacity
+                    if (preset.texture == 2) pathEffect = android.graphics.DashPathEffect(floatArrayOf(2f, 2f), 0f)
+                    if (preset.texture == 3) maskFilter = android.graphics.BlurMaskFilter(dp(3).toFloat(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    super.onDraw(canvas)
+                    canvas.drawLine(dp(5).toFloat(), height / 2f, width - dp(5).toFloat(), height / 2f, paint)
+                }
+            }
+            item.addView(preview, LinearLayout.LayoutParams(dp(76), dp(38)))
+            list.addView(item, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(5) })
+        }
+        scroll.addView(list)
+        AlertDialog.Builder(this).setTitle("Brush Studio · 16 presets")
+            .setView(scroll, dp(14), dp(4), dp(14), dp(4))
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun paletteDialog(drawing: InfiniteCanvasView) {
+        val extended = listOf(
+            Color.rgb(25,27,32), Color.rgb(77,81,91), Color.rgb(132,137,148), Color.WHITE,
+            Color.rgb(174,49,58), Color.rgb(227,78,84), Color.rgb(246,126,82), Color.rgb(240,145,62),
+            Color.rgb(229,190,67), Color.rgb(245,221,130), Color.rgb(77,157,111), Color.rgb(47,118,86),
+            Color.rgb(69,133,207), Color.rgb(63,94,171), Color.rgb(133,103,194), Color.rgb(175,133,218),
+            Color.rgb(218,111,158), Color.rgb(241,166,193), Color.rgb(117,83,68), Color.rgb(193,153,124)
+        )
+        val grid = android.widget.GridLayout(this).apply { columnCount = 5; setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        extended.forEach { color ->
+            val swatch = TextView(this).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color); setStroke(dp(1), LINE) }
+                setOnClickListener { activeColor = color; drawing.setColor(color); drawing.setTool(InfiniteCanvasView.Tool.PEN); styleTools() }
+            }
+            grid.addView(swatch, android.widget.GridLayout.LayoutParams().apply {
+                width = dp(43); height = dp(43); setMargins(dp(5), dp(5), dp(5), dp(5))
+            })
+        }
+        AlertDialog.Builder(this).setTitle("Color library · 20 colors").setView(grid)
+            .setNegativeButton("Close", null).show()
+    }
+
+    private fun studioSettings(drawing: InfiniteCanvasView) {
+        val prefs = getSharedPreferences("studio-settings", MODE_PRIVATE)
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
+        val pressure = CheckBox(this).apply {
+            text = "Stylus pressure sensitivity"
+            isChecked = prefs.getBoolean("pressure", true)
+        }
+        val smoothing = CheckBox(this).apply {
+            text = "Stroke smoothing"
+            isChecked = prefs.getBoolean("smoothing", true)
+        }
+        val palm = CheckBox(this).apply {
+            text = "Palm touch guard (S Pen)"
+            isChecked = prefs.getBoolean("palm", true)
+        }
+        val haptics = CheckBox(this).apply {
+            text = "Interface haptic feedback"
+            isChecked = prefs.getBoolean("haptics", false)
+        }
+        panel.addView(pressure); panel.addView(smoothing); panel.addView(palm); panel.addView(haptics)
+        panel.addView(text("Settings are saved on this device. Some stylus features depend on hardware support.", 11f, MUTED, false))
+        AlertDialog.Builder(this).setTitle("Studio settings").setView(panel)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply") { _, _ ->
+                prefs.edit().putBoolean("pressure", pressure.isChecked)
+                    .putBoolean("smoothing", smoothing.isChecked)
+                    .putBoolean("palm", palm.isChecked)
+                    .putBoolean("haptics", haptics.isChecked).apply()
+                drawing.setPressureEnabled(pressure.isChecked)
+                drawing.setBrushSmoothing(smoothing.isChecked)
+                ToastMessage.show(this, "Studio settings saved")
+            }.show()
+        drawing.setPressureEnabled(prefs.getBoolean("pressure", true))
+        drawing.setBrushSmoothing(prefs.getBoolean("smoothing", true))
+    }
 
     private fun layerManager(drawing: InfiniteCanvasView) {
         val names = drawing.layerNames().toTypedArray()
