@@ -27,7 +27,8 @@ class InfiniteCanvasView(
         val color: Int,
         val width: Float,
         val tool: Tool,
-        val layerId: String = "layer_base"
+        val layerId: String = "layer_base",
+        val pressures: MutableList<Float> = mutableListOf()
     )
 
     private val strokes = mutableListOf<Stroke>()
@@ -53,6 +54,9 @@ class InfiniteCanvasView(
     private var previousMidY = 0f
     private var previousSpan = 0f
     private var multiTouchGesture = false
+    private var ignoreFingerUntilStylusUp = false
+    private var hoverX = Float.NaN
+    private var hoverY = Float.NaN
 
     private val io = Executors.newSingleThreadExecutor()
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -160,6 +164,10 @@ class InfiniteCanvasView(
         canvas.scale(zoom, zoom)
         layers.filter { it.visible }.forEach { layer -> strokes.filter { it.layerId == layer.id }.forEach { drawStroke(canvas, it) } }
         activeStroke?.let { drawStroke(canvas, it) }
+        if (!hoverX.isNaN() && !hoverY.isNaN()) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(95, 105, 125); style = Paint.Style.STROKE; strokeWidth = 1.2f }
+            canvas.drawCircle(hoverX, hoverY, 8f, p)
+        }
         if (lassoPoints.size > 1) { val path=Path(); path.moveTo(lassoPoints[0].x, lassoPoints[0].y); lassoPoints.drop(1).forEach { path.lineTo(it.x,it.y) }; canvas.drawPath(path, selectionPaint) }
         if (selected.isNotEmpty()) { val pts=selected.flatMap { it.points }; if (pts.isNotEmpty()) canvas.drawRect(pts.minOf { it.x },pts.minOf { it.y },pts.maxOf { it.x },pts.maxOf { it.y },selectionPaint) }
         canvas.restoreToCount(save)
@@ -168,35 +176,63 @@ class InfiniteCanvasView(
     private fun drawStroke(canvas: Canvas, stroke: Stroke) {
         if (stroke.points.isEmpty()) return
         strokePaint.color = if (stroke.tool == Tool.ERASER) Color.rgb(250, 250, 249) else stroke.color
-        strokePaint.strokeWidth = stroke.width
         if (stroke.points.size == 1) {
             dotPaint.color = strokePaint.color
             val point = stroke.points[0]
-            canvas.drawCircle(point.x, point.y, stroke.width / 2f, dotPaint)
+            val pressure = stroke.pressures.firstOrNull() ?: 1f
+            canvas.drawCircle(point.x, point.y, stroke.width * pressure / 2f, dotPaint)
             return
         }
-        val path = Path()
-        val first = stroke.points.first()
-        path.moveTo(first.x, first.y)
         for (i in 1 until stroke.points.size) {
             val a = stroke.points[i - 1]
             val b = stroke.points[i]
-            path.quadTo(a.x, a.y, (a.x + b.x) / 2f, (a.y + b.y) / 2f)
+            val pa = stroke.pressures.getOrNull(i - 1) ?: 1f
+            val pb = stroke.pressures.getOrNull(i) ?: pa
+            strokePaint.strokeWidth = stroke.width * ((pa + pb) / 2f)
+            canvas.drawLine(a.x, a.y, b.x, b.y, strokePaint)
         }
-        val last = stroke.points.last()
-        path.lineTo(last.x, last.y)
-        canvas.drawPath(path, strokePaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val type = event.getToolType(0)
+                val isStylus = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
+                if (isStylus) ignoreFingerUntilStylusUp = true else if (ignoreFingerUntilStylusUp) return true
                 multiTouchGesture = false
                 val point = toWorld(event.x, event.y)
-                if (currentTool == Tool.LASSO) { lassoPoints.clear(); lassoPoints.add(point); selected.clear(); invalidate(); return true }
+                val eventTool = if (type == MotionEvent.TOOL_TYPE_ERASER) Tool.ERASER else currentTool
+                if (eventTool == Tool.LASSO) { lassoPoints.clear(); lassoPoints.add(point); selected.clear(); invalidate(); return true }
                 val widthWorld = (brushWidthScreen / zoom).coerceIn(0.000001f, 100000000f)
-                val actualWidth = if (currentTool == Tool.ERASER) widthWorld * 3f else widthWorld
-                activeStroke = Stroke(mutableListOf(point), brushColor, actualWidth, currentTool, activeLayerId)
+                val actualWidth = if (eventTool == Tool.ERASER) widthWorld * 3f else widthWorld
+                val pressure = if (isStylus) normalizedPressure(event.pressure) else 1f
+                activeStroke = Stroke(mutableListOf(point), brushColor, actualWidth, eventTool, activeLayerId, mutableListOf(pressure))
+                invalidate()
+                return true
+            }
+
+            MotionEvent.ACTION_BUTTON_PRESS -> {
+                if (event.getToolType(event.actionIndex) == MotionEvent.TOOL_TYPE_STYLUS &&
+                    (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
+                    currentTool = if (currentTool == Tool.ERASER) Tool.PEN else Tool.ERASER
+                    invalidate()
+                    return true
+                }
+                return true
+            }
+
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) {
+                    hoverX = event.x
+                    hoverY = event.y
+                    invalidate()
+                    return true
+                }
+            }
+
+            MotionEvent.ACTION_HOVER_EXIT -> {
+                hoverX = Float.NaN
+                hoverY = Float.NaN
                 invalidate()
                 return true
             }
@@ -231,9 +267,11 @@ class InfiniteCanvasView(
                     if (currentTool == Tool.LASSO) { lassoPoints.add(toWorld(event.x, event.y)); invalidate(); return true }
                     val stroke = activeStroke ?: return true
                     for (i in 0 until event.historySize) {
-                        appendPoint(stroke, toWorld(event.getHistoricalX(0, i), event.getHistoricalY(0, i)))
+                        val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) normalizedPressure(event.getHistoricalPressure(0, i)) else 1f
+                        appendPoint(stroke, toWorld(event.getHistoricalX(0, i), event.getHistoricalY(0, i)), pressure)
                     }
-                    appendPoint(stroke, toWorld(event.x, event.y))
+                    val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) normalizedPressure(event.pressure) else 1f
+                    appendPoint(stroke, toWorld(event.x, event.y), pressure)
                 }
                 invalidate()
                 return true
@@ -278,10 +316,14 @@ class InfiniteCanvasView(
         return inside
     }
 
-    private fun appendPoint(stroke: Stroke, point: PointF) {
+    private fun normalizedPressure(value: Float): Float =
+        (0.25f + value.coerceIn(0f, 1f) * 1.10f).coerceIn(0.25f, 1.35f)
+
+    private fun appendPoint(stroke: Stroke, point: PointF, pressure: Float = 1f) {
         val last = stroke.points.lastOrNull() ?: return
         if (hypot(point.x - last.x, point.y - last.y) > 0.00001f) {
             stroke.points.add(point)
+            stroke.pressures.add(pressure)
         }
     }
 
@@ -307,6 +349,9 @@ class InfiniteCanvasView(
             item.put("width", stroke.width.toDouble())
             item.put("tool", stroke.tool.name)
             item.put("layerId", stroke.layerId)
+            val pressureArray = JSONArray()
+            stroke.points.indices.forEach { index -> pressureArray.put((stroke.pressures.getOrNull(index) ?: 1f).toDouble()) }
+            item.put("pressures", pressureArray)
             val points = JSONArray()
             stroke.points.forEach { point ->
                 points.put(JSONArray().put(point.x.toDouble()).put(point.y.toDouble()))
@@ -368,12 +413,17 @@ class InfiniteCanvasView(
                     val pair = pointsJson.getJSONArray(j)
                     points.add(PointF(pair.getDouble(0).toFloat(), pair.getDouble(1).toFloat()))
                 }
+                val pressureJson = item.optJSONArray("pressures")
+                val pressures = MutableList(points.size) { index ->
+                    (pressureJson?.optDouble(index, 1.0) ?: 1.0).toFloat().coerceIn(0.25f, 1.35f)
+                }
                 strokes.add(Stroke(
                     points,
                     item.optInt("color", brushColor),
                     item.optDouble("width", 4.2).toFloat(),
                     runCatching { Tool.valueOf(item.optString("tool", "PEN")) }.getOrDefault(Tool.PEN),
-                    item.optString("layerId", layers.first().id)
+                    item.optString("layerId", layers.first().id),
+                    pressures
                 ))
             }
             zoom = root.optDouble("zoom", 1.0).toFloat().coerceIn(0.000001f, 1000000f)
