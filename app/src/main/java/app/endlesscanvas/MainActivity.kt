@@ -47,90 +47,81 @@ class MainActivity : Activity() {
     private fun showHome() {
         canvas = null
         currentProject = null
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(PAPER) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.rgb(15, 17, 21)) }
         val scroll = ScrollView(this).apply { isFillViewport = true }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(30)) }
-
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(24), dp(22), dp(30)) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(text("endless canvas", 23f, INK, true), LinearLayout.LayoutParams(0, dp(48), 1f))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brand.addView(text("ENDLESS", 12f, Color.rgb(135, 222, 196), true))
+        brand.addView(text("Canvas Studio", 25f, Color.WHITE, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(roundButton("⚙", "Settings") {
-            AlertDialog.Builder(this).setTitle("Settings").setMessage("Workspace preferences and canvas options.").setPositiveButton("OK", null).show()
-        })
+            AlertDialog.Builder(this).setTitle("Settings").setMessage("Your workspace and drawings are stored locally on this device.").setPositiveButton("OK", null).show()
+        }.apply { background = rounded(Color.rgb(34, 37, 44), 15); setTextColor(Color.WHITE) })
         content.addView(header)
-
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(37,39,48), Color.rgb(63,66,83), Color.rgb(93,91,126))).apply { cornerRadius = dp(27).toFloat() }
-            setPadding(dp(21), dp(22), dp(21), dp(21))
-            elevation = dp(4).toFloat()
+        val intro = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded(Color.rgb(27, 31, 38), 22)
+            setPadding(dp(19), dp(19), dp(19), dp(18))
         }
-        hero.addView(text("A space for every idea.", 22f, Color.WHITE, true))
-        hero.addView(text("Think freely. Draw endlessly.", 13f, Color.rgb(218,219,228), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+        intro.addView(text("A blank space.", 23f, Color.WHITE, true))
+        intro.addView(text("Your ideas, without borders.", 13f, Color.rgb(165, 171, 181), false),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         val create = TextView(this).apply {
-            text = "＋   New canvas"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(INK)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            background = rounded(Color.WHITE, 16); setPadding(dp(17), 0, dp(17), 0)
+            text = "＋   Create new canvas"; textSize = 14f; gravity = Gravity.CENTER
+            setTextColor(Color.rgb(14, 24, 22)); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            background = rounded(Color.rgb(135, 222, 196), 14); setPadding(dp(18), 0, dp(18), 0)
             setOnClickListener { createProject() }
         }
-        hero.addView(create, LinearLayout.LayoutParams(-2, dp(47)).apply { topMargin = dp(20) })
-        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(15) })
-
-        val studioPromo = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = rounded(Color.WHITE, 20); setPadding(dp(16), dp(14), dp(14), dp(14))
-        }
-        val promoCopy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        promoCopy.addView(text("THE CREATIVE STUDIO", 9f, Color.rgb(108,120,216), true))
-        promoCopy.addView(text("30+ drawing tools", 15f, INK, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
-        promoCopy.addView(text("Pencils, ink pens, paint brushes and erasers.", 10f, MUTED, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
-        studioPromo.addView(promoCopy, LinearLayout.LayoutParams(0, -2, 1f))
-        studioPromo.addView(text("✦", 27f, Color.rgb(108,120,216), true))
-        content.addView(studioPromo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-
+        intro.addView(create, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(17) })
+        content.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(25) })
         val projects = store.all()
         val section = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        section.addView(text("Your projects", 18f, INK, true), LinearLayout.LayoutParams(0, dp(52), 1f))
-        section.addView(text(projects.size.toString() + " canvases", 11f, MUTED, false))
-        content.addView(section, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
-
+        section.addView(text("Your canvases", 19f, Color.WHITE, true), LinearLayout.LayoutParams(0, dp(54), 1f))
+        section.addView(text("${projects.size} projects", 11f, Color.rgb(145, 151, 161), false))
+        content.addView(section, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(17) })
         if (projects.isEmpty()) {
             val empty = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = rounded(Color.WHITE, 22)
-                setPadding(dp(22), dp(27), dp(22), dp(27))
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = rounded(Color.rgb(27, 31, 38), 19); setPadding(dp(20), dp(27), dp(20), dp(27))
             }
-            empty.addView(text("Your canvas library is empty", 15f, INK, true))
-            empty.addView(text("Create your first project and start exploring.", 12f, MUTED, false), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
-            content.addView(empty, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            empty.addView(text("Nothing here yet", 16f, Color.WHITE, true))
+            empty.addView(text("Create a canvas and start drawing.", 12f, Color.rgb(150, 157, 168), false),
+                LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(7) })
+            content.addView(empty)
         } else {
             projects.forEachIndexed { index, project ->
-                content.addView(projectCard(project), LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (index == 0) dp(2) else dp(11) })
+                content.addView(projectCard(project), LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (index == 0) 0 else dp(10) })
             }
         }
-        val footer = text("PRIVATE WORKSPACE  ·  STORED ON THIS DEVICE", 9f, MUTED, true)
-        footer.gravity = Gravity.CENTER
-        content.addView(footer, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) })
-        scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
-        setContentView(root)
+        content.addView(text("LOCAL LIBRARY  ·  YOUR WORK STAYS ON THIS DEVICE", 9f, Color.rgb(105, 112, 123), true).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(10) })
+        scroll.addView(content); root.addView(scroll, LinearLayout.LayoutParams(-1, -1)); setContentView(root)
     }
 
     private fun projectCard(project: CanvasProject): View {
         val card = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = rounded(Color.WHITE, 21); elevation = dp(1).toFloat()
-            setPadding(dp(12), dp(12), dp(10), dp(12)); setOnClickListener { openProject(project) }
+            orientation = LinearLayout.VERTICAL; background = rounded(Color.rgb(27, 31, 38), 19)
+            setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { openProject(project) }
         }
         val preview = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(239,239,243), Color.rgb(224,225,233))).apply { cornerRadius = dp(15).toFloat() }
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(39, 48, 55), Color.rgb(28, 38, 43), Color.rgb(43, 48, 59))).apply { cornerRadius = dp(13).toFloat() }
         }
-        preview.addView(TextView(this).apply { text = "∞"; textSize = 39f; gravity = Gravity.CENTER; setTextColor(Color.rgb(167,169,183)) }, FrameLayout.LayoutParams(-1, -1))
-        card.addView(preview, LinearLayout.LayoutParams(dp(75), dp(75)))
-        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, dp(5), 0) }
-        info.addView(text(project.name, 14f, INK, true))
+        preview.addView(TextView(this).apply {
+            text = "∞"; textSize = 48f; gravity = Gravity.CENTER; setTextColor(Color.rgb(135, 222, 196)); alpha = 0.72f
+        }, FrameLayout.LayoutParams(-1, -1))
+        card.addView(preview, LinearLayout.LayoutParams(-1, dp(112)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(3), dp(12), 0, dp(1)) }
+        val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        details.addView(text(project.name, 14f, Color.WHITE, true))
         val date = SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()).format(Date(project.updatedAt))
-        info.addView(text(project.strokeCount.toString() + " strokes  ·  " + date, 10f, MUTED, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
-        card.addView(roundButton("⋯", "Project options") { projectMenu(project) })
+        details.addView(text("${project.strokeCount} strokes  ·  $date", 10f, Color.rgb(145, 151, 161), false),
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+        info.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+        info.addView(roundButton("⋯", "Project options") { projectMenu(project) }.apply {
+            background = rounded(Color.rgb(39, 43, 51), 13); setTextColor(Color.WHITE)
+        })
+        card.addView(info)
         return card
     }
 
