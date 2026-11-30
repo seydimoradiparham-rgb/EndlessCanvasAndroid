@@ -214,8 +214,8 @@ class MainActivity : Activity() {
         sizeRow.addView(sizeValue, LinearLayout.LayoutParams(dp(52), -2).apply { marginStart = dp(8) })
         val slider = SeekBar(this).apply {
             max = 100; progress = 10
-            progressTintList = android.content.res.ColorStateList.valueOf(INK)
-            thumbTintList = android.content.res.ColorStateList.valueOf(INK)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(135, 222, 196))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.rgb(135, 222, 196))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (fromUser) {
@@ -233,8 +233,8 @@ class MainActivity : Activity() {
 
         val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         zoomRow.addView(text("PINCH TO EXPLORE", 9f, Color.rgb(150, 157, 168), true), LinearLayout.LayoutParams(0, -2, 1f))
-        zoomRow.addView(roundButton("−", "Zoom out") { drawing.zoomBy(0.75f) })
-        zoomRow.addView(roundButton("+", "Zoom in") { drawing.zoomBy(1.33f) })
+        zoomRow.addView(studioButton("−", "Zoom out") { drawing.zoomBy(0.75f) })
+        zoomRow.addView(studioButton("+", "Zoom in") { drawing.zoomBy(1.33f) })
         dock.addView(zoomRow)
 
         val proRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(7), 0, 0) }
@@ -422,16 +422,16 @@ class MainActivity : Activity() {
 
     private fun styleTools() {
         penButton?.let {
-            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.PEN) SOFT else Color.TRANSPARENT, 13)
-            it.setTextColor(INK)
+            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.PEN) Color.rgb(135, 222, 196) else Color.TRANSPARENT, 13)
+            it.setTextColor(if (canvas?.currentTool() == InfiniteCanvasView.Tool.PEN) Color.rgb(15, 25, 22) else Color.WHITE)
         }
         eraserButton?.let {
-            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.ERASER) SOFT else Color.TRANSPARENT, 13)
-            it.setTextColor(INK)
+            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.ERASER) Color.rgb(135, 222, 196) else Color.TRANSPARENT, 13)
+            it.setTextColor(if (canvas?.currentTool() == InfiniteCanvasView.Tool.ERASER) Color.rgb(15, 25, 22) else Color.WHITE)
         }
         lassoButton?.let {
-            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.LASSO) SOFT else Color.TRANSPARENT, 13)
-            it.setTextColor(INK)
+            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.LASSO) Color.rgb(135, 222, 196) else Color.TRANSPARENT, 13)
+            it.setTextColor(if (canvas?.currentTool() == InfiniteCanvasView.Tool.LASSO) Color.rgb(15, 25, 22) else Color.WHITE)
         }
     }
 
@@ -440,7 +440,7 @@ class MainActivity : Activity() {
     private fun toolButton(symbol: String, description: String, action: () -> Unit) =
         TextView(this).apply {
             text = symbol; contentDescription = description; gravity = Gravity.CENTER; textSize = 20f
-            setTextColor(INK); background = rounded(Color.TRANSPARENT, 13); setOnClickListener {
+            setTextColor(Color.WHITE); background = rounded(Color.TRANSPARENT, 13); setOnClickListener {
                 if (getSharedPreferences("studio-settings", MODE_PRIVATE).getBoolean("haptics", false)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                 action()
             }
