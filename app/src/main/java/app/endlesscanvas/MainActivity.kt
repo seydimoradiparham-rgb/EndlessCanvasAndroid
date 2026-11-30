@@ -75,6 +75,18 @@ class MainActivity : Activity() {
         hero.addView(create, LinearLayout.LayoutParams(-2, dp(47)).apply { topMargin = dp(20) })
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(15) })
 
+        val studioPromo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.WHITE, 20); setPadding(dp(16), dp(14), dp(14), dp(14))
+        }
+        val promoCopy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        promoCopy.addView(text("THE CREATIVE STUDIO", 9f, Color.rgb(108,120,216), true))
+        promoCopy.addView(text("30+ drawing tools", 15f, INK, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        promoCopy.addView(text("Pencils, ink pens, paint brushes and erasers.", 10f, MUTED, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(3) })
+        studioPromo.addView(promoCopy, LinearLayout.LayoutParams(0, -2, 1f))
+        studioPromo.addView(text("✦", 27f, Color.rgb(108,120,216), true))
+        content.addView(studioPromo, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
         val projects = store.all()
         val section = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         section.addView(text("Your projects", 18f, INK, true), LinearLayout.LayoutParams(0, dp(52), 1f))
@@ -264,7 +276,7 @@ class MainActivity : Activity() {
             item.addView(text(preset.symbol, 23f, INK, true), LinearLayout.LayoutParams(dp(42), dp(42)))
             val name = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             name.addView(text(preset.title, 13f, INK, true))
-            name.addView(text("Tap to select", 10f, MUTED, false))
+            name.addView(text(if (preset.name.endsWith("ERASER")) "Eraser · tap to select" else "Brush · tap to select", 10f, MUTED, false))
             item.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
             val preview = object : View(this@MainActivity) {
                 private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -284,7 +296,7 @@ class MainActivity : Activity() {
             list.addView(item, LinearLayout.LayoutParams(-1, dp(58)).apply { bottomMargin = dp(5) })
         }
         scroll.addView(list)
-        AlertDialog.Builder(this).setTitle("Brush Studio · 16 presets")
+        AlertDialog.Builder(this).setTitle("Brush Studio · " + presets.size + " tools")
             .setView(scroll)
             .setNegativeButton("Close", null).show()
     }
