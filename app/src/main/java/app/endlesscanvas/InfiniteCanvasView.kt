@@ -62,6 +62,7 @@ class InfiniteCanvasView(
     private var currentPreset = BrushPreset.STUDIO_PEN
     private var pressureEnabled = true
     private var brushSmoothing = true
+    private var palmRejectionEnabled = true
     private var brushColor = Color.rgb(34, 36, 40)
 
     // Brush size is expressed in screen pixels. It is converted to world units
@@ -97,13 +98,14 @@ class InfiniteCanvasView(
     }
 
     fun setColor(color: Int) { brushColor = color }
-    fun setTool(tool: Tool) { currentTool = tool; invalidate() }
+    fun setTool(tool: Tool) { currentTool = tool; if (tool == Tool.PEN && currentPreset == BrushPreset.ERASER) currentPreset = BrushPreset.STUDIO_PEN; invalidate() }
     fun currentTool(): Tool = currentTool
     fun currentPreset(): BrushPreset = currentPreset
     fun brushPresets(): List<BrushPreset> = BrushPreset.values().toList()
     fun setBrushPreset(preset: BrushPreset) { currentPreset = preset; currentTool = if (preset == BrushPreset.ERASER) Tool.ERASER else Tool.PEN; invalidate() }
     fun setPressureEnabled(enabled: Boolean) { pressureEnabled = enabled }
     fun setBrushSmoothing(enabled: Boolean) { brushSmoothing = enabled }
+    fun setPalmRejectionEnabled(enabled: Boolean) { palmRejectionEnabled = enabled }
     fun layerNames(): List<String> = layers.map { (if (it.visible) "◉ " else "○ ") + it.name + if (it.id == activeLayerId) " ✓" else "" }
     fun addLayer() { val layer = CanvasLayer("layer_" + java.util.UUID.randomUUID().toString().take(8), "Layer " + (layers.size + 1)); layers.add(layer); activeLayerId = layer.id; persist(); invalidate() }
     fun selectLayer(index: Int) { if (index in layers.indices) { activeLayerId = layers[index].id; persist() } }
@@ -218,6 +220,9 @@ class InfiniteCanvasView(
             dotPaint.alpha = strokePaint.alpha
             canvas.drawCircle(point.x, point.y, stroke.width * preset.widthFactor * pressure / 2f, dotPaint)
             dotPaint.alpha = 255
+            strokePaint.alpha = 255
+            strokePaint.pathEffect = null
+            strokePaint.maskFilter = null
             return
         }
         for (i in 1 until stroke.points.size) {
@@ -259,7 +264,7 @@ class InfiniteCanvasView(
             MotionEvent.ACTION_DOWN -> {
                 val type = event.getToolType(0)
                 val isStylus = type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER
-                if (isStylus) ignoreFingerUntilStylusUp = true else if (ignoreFingerUntilStylusUp) return true
+                if (isStylus && palmRejectionEnabled) ignoreFingerUntilStylusUp = true else if (!isStylus && palmRejectionEnabled && ignoreFingerUntilStylusUp) return true
                 multiTouchGesture = false
                 val point = toWorld(event.x, event.y)
                 val eventTool = if (type == MotionEvent.TOOL_TYPE_ERASER) Tool.ERASER else currentTool
