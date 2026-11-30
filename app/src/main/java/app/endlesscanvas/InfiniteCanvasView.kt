@@ -193,6 +193,26 @@ class InfiniteCanvasView(
         }
     }
 
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                    hoverX = event.x
+                    hoverY = event.y
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_HOVER_EXIT -> {
+                    hoverX = Float.NaN
+                    hoverY = Float.NaN
+                    invalidate()
+                    return true
+                }
+            }
+        }
+        return super.onHoverEvent(event)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
