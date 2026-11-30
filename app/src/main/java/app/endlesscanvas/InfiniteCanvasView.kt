@@ -287,10 +287,10 @@ class InfiniteCanvasView(
                     if (currentTool == Tool.LASSO) { lassoPoints.add(toWorld(event.x, event.y)); invalidate(); return true }
                     val stroke = activeStroke ?: return true
                     for (i in 0 until event.historySize) {
-                        val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) normalizedPressure(event.getHistoricalPressure(0, i)) else 1f
+                        val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) normalizedPressure(event.getHistoricalPressure(0, i)) else 1f
                         appendPoint(stroke, toWorld(event.getHistoricalX(0, i), event.getHistoricalY(0, i)), pressure)
                     }
-                    val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) normalizedPressure(event.pressure) else 1f
+                    val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) normalizedPressure(event.pressure) else 1f
                     appendPoint(stroke, toWorld(event.x, event.y), pressure)
                 }
                 invalidate()
@@ -318,6 +318,7 @@ class InfiniteCanvasView(
                     }
                 }
                 activeStroke = null
+                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) ignoreFingerUntilStylusUp = false
                 multiTouchGesture = false
                 previousSpan = 0f
                 invalidate()
