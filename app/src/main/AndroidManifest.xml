@@ -2,7 +2,8 @@
     <application
         android:allowBackup="true"
         android:label="Endless Canvas"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:icon="@drawable/app_mark"
+        android:theme="@style/AppTheme"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
