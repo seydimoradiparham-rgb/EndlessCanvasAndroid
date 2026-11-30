@@ -1,30 +1,28 @@
 # Endless Canvas for Android
 
-A native Android infinite-canvas drawing app, built with Kotlin. This is an independent implementation inspired by spatial drawing workflows; it does not include proprietary code or assets from Endless Paper.
+A native Android infinite-canvas workspace. This is an independent personal-use project inspired by the open-ended spatial canvas workflow of Endless Paper; it does not contain proprietary source code, branding, or assets from the iPad app.
 
-## Current foundation
-- Native Android custom View (no WebView)
-- Infinite-world coordinate system with pinch zoom and two-finger pan
-- Smooth freehand strokes with round joins/caps
-- Brush colors, brush size, eraser
-- Undo / redo
-- Autosave of the current canvas
-- PNG export to Pictures/EndlessCanvas
-- Adaptive grid and compact tool palette
+## Current build (0.3.0 development)
+- Home library with multiple independent projects
+- Create, open, rename, duplicate and delete projects
+- Per-project local persistence
+- Grid-free blank canvas
+- Pinch-to-zoom and two-finger pan with a very wide practical zoom range
+- Brush size is set in screen pixels and converted to world-space width when a stroke begins
+- Pen, eraser, color palette, brush-size slider
+- Undo / redo and PNG export
+- Remembers each project's zoom and viewport
 
-## Build an APK
-A GitHub Actions workflow is included. Push to main or run Actions > Android APK > Run workflow. Download the generated APK from the workflow run's Artifacts section.
+## Build APK
+GitHub Actions builds debug and unsigned release APKs on every push to main. Open Actions, select the latest Android APK run, and download the `endless-canvas-apks` artifact. The debug APK is directly installable. The release APK is unsigned until a personal signing key is configured.
 
-You can also build locally with Android Studio (JDK 17, Android SDK 35).
+## Planned next milestones
+- Real layer stack and per-layer visibility
+- Lasso selection, transform, copy/paste
+- Image and PDF import
+- Brush presets, pressure and tilt support
+- Bookmarks and project thumbnails
+- Large-project rendering optimizations and project archive/import
 
-## Roadmap
-1. Project gallery, multiple canvases and robust project-file format
-2. Layers, layer visibility/reordering and layer-specific undo
-3. Lasso selection, move/scale/rotate and clipboard
-4. Image/PDF import, page navigation and export
-5. Brush engine upgrades, stylus pressure/tilt and configurable gestures
-6. Performance: tiled rendering, spatial indexing and large-canvas stress tests
-7. Tablet-first adaptive interface, onboarding, accessibility and localization
-
-## Important
-The canvas is not restricted to a fixed page, but the renderer still applies safe zoom and memory limits. Export dimensions are bounded to avoid exhausting device memory. This is an early foundation, not yet feature-equivalent to a commercial iPad app.
+## Privacy
+Projects are stored in the app's private storage on the device. No account or cloud sync is included in this personal-use build.
