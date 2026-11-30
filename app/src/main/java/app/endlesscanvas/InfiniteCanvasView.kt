@@ -62,6 +62,7 @@ class InfiniteCanvasView(context: Context) : View(context) {
     fun setColor(color: Int) { brushColor = color }
     fun setTool(tool: Tool) { currentTool = tool }
     fun adjustBrush(delta: Float) { brushWidth = (brushWidth + delta).coerceIn(0.8f, 42f) }
+    fun setBrushWidth(value: Float) { brushWidth = value.coerceIn(0.8f, 42f) }
     fun undo() {
         if (strokes.isNotEmpty()) {
             redoStack.add(strokes.removeAt(strokes.lastIndex))
