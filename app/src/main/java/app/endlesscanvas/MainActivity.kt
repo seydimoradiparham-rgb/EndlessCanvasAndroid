@@ -437,7 +437,10 @@ class MainActivity : Activity() {
     private fun toolButton(symbol: String, description: String, action: () -> Unit) =
         TextView(this).apply {
             text = symbol; contentDescription = description; gravity = Gravity.CENTER; textSize = 20f
-            setTextColor(INK); background = rounded(Color.TRANSPARENT, 13); setOnClickListener { action() }
+            setTextColor(INK); background = rounded(Color.TRANSPARENT, 13); setOnClickListener {
+                if (getSharedPreferences("studio-settings", MODE_PRIVATE).getBoolean("haptics", false)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+                action()
+            }
         }
 
     private fun roundButton(symbol: String, description: String, action: () -> Unit) =
