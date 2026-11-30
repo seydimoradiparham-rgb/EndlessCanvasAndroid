@@ -1,0 +1,6 @@
+<resources>
+    <color name="canvas_paper">#F9F9F7</color>
+    <color name="canvas_ink">#222428</color>
+    <color name="canvas_muted">#898C92</color>
+    <color name="canvas_accent">#6C78D8</color>
+</resources>
