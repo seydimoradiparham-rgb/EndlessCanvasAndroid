@@ -169,21 +169,21 @@ class MainActivity : Activity() {
         root.addView(drawing, FrameLayout.LayoutParams(-1, -1))
 
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(roundButton("‹", "Back to projects") { drawing.saveNow(); showHome() })
+        top.addView(studioButton("‹", "Back to projects") { drawing.saveNow(); showHome() })
         val titleBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, 0, 0) }
         titleBlock.addView(text(project.name, 13f, INK, true))
         titleBlock.addView(text("CANVAS", 9f, MUTED, true))
         top.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(roundButton("↶", "Undo") { drawing.undo() })
-        top.addView(roundButton("↷", "Redo") { drawing.redo() })
-        top.addView(roundButton("⌖", "Recenter") { drawing.centerView() })
-        top.addView(roundButton("▤", "Layers") { layerManager(drawing) })
-        top.addView(roundButton("◇", "Selection") { selectionMenu(drawing) })
-        top.addView(roundButton("⋯", "More") { editorMenu(project, drawing) })
+        top.addView(studioButton("↶", "Undo") { drawing.undo() })
+        top.addView(studioButton("↷", "Redo") { drawing.redo() })
+        top.addView(studioButton("⌖", "Recenter") { drawing.centerView() })
+        top.addView(studioButton("▤", "Layers") { layerManager(drawing) })
+        top.addView(studioButton("◇", "Selection") { selectionMenu(drawing) })
+        top.addView(studioButton("⋯", "More") { editorMenu(project, drawing) })
         root.addView(top, FrameLayout.LayoutParams(-1, dp(52), Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
 
         val dock = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; background = rounded(Color.WHITE, 24)
+            orientation = LinearLayout.VERTICAL; background = rounded(Color.rgb(27, 31, 38), 24)
             elevation = dp(10).toFloat(); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
         val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -209,8 +209,8 @@ class MainActivity : Activity() {
         dock.addView(colorRow)
 
         val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        sizeRow.addView(text("SIZE", 9f, MUTED, true))
-        sizeValue = text("4.2 px", 10f, INK, true)
+        sizeRow.addView(text("SIZE", 9f, Color.rgb(150, 157, 168), true))
+        sizeValue = text("4.2 px", 10f, Color.WHITE, true)
         sizeRow.addView(sizeValue, LinearLayout.LayoutParams(dp(52), -2).apply { marginStart = dp(8) })
         val slider = SeekBar(this).apply {
             max = 100; progress = 10
@@ -232,7 +232,7 @@ class MainActivity : Activity() {
         dock.addView(sizeRow)
 
         val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        zoomRow.addView(text("PINCH TO EXPLORE", 9f, MUTED, true), LinearLayout.LayoutParams(0, -2, 1f))
+        zoomRow.addView(text("PINCH TO EXPLORE", 9f, Color.rgb(150, 157, 168), true), LinearLayout.LayoutParams(0, -2, 1f))
         zoomRow.addView(roundButton("−", "Zoom out") { drawing.zoomBy(0.75f) })
         zoomRow.addView(roundButton("+", "Zoom in") { drawing.zoomBy(1.33f) })
         dock.addView(zoomRow)
@@ -444,6 +444,13 @@ class MainActivity : Activity() {
                 if (getSharedPreferences("studio-settings", MODE_PRIVATE).getBoolean("haptics", false)) performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
                 action()
             }
+        }
+
+    private fun studioButton(symbol: String, description: String, action: () -> Unit) =
+        roundButton(symbol, description, action).apply {
+            background = rounded(Color.rgb(34, 38, 46), 14)
+            setTextColor(Color.WHITE)
+            elevation = dp(1).toFloat()
         }
 
     private fun roundButton(symbol: String, description: String, action: () -> Unit) =
