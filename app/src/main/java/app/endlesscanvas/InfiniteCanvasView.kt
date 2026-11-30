@@ -21,6 +21,24 @@ class InfiniteCanvasView(
 ) : View(context) {
 
     enum class Tool { PEN, ERASER, LASSO }
+    enum class BrushPreset(val title: String, val symbol: String, val opacity: Int, val widthFactor: Float, val texture: Int) {
+        STUDIO_PEN("Studio Pen", "✒", 100, 1.0f, 0),
+        MONOLINE("Monoline", "│", 100, 0.9f, 0),
+        TECHNICAL("Technical Pen", "⌁", 100, 0.58f, 0),
+        BRUSH_PEN("Brush Pen", "〽", 100, 1.35f, 0),
+        CALLIGRAPHY("Calligraphy", "斜", 95, 1.5f, 1),
+        PENCIL("HB Pencil", "✎", 78, 0.82f, 2),
+        SOFT_PENCIL("Soft Pencil", "﹏", 62, 1.0f, 2),
+        GRAPHITE("Graphite", "▤", 88, 1.15f, 2),
+        MARKER("Marker", "▰", 48, 2.8f, 0),
+        HIGHLIGHTER("Highlighter", "▱", 32, 4.0f, 0),
+        SOFT_BRUSH("Soft Airbrush", "◌", 30, 5.0f, 3),
+        INK_WASH("Ink Wash", "◍", 42, 3.2f, 3),
+        CHALK("Chalk", "⁙", 82, 1.5f, 2),
+        CRAYON("Crayon", "▧", 88, 1.8f, 2),
+        PIXEL("Pixel Brush", "▦", 100, 1.0f, 4),
+        ERASER("Precision Eraser", "◩", 100, 3.0f, 0)
+    }
 
     private data class Stroke(
         val points: MutableList<PointF>,
@@ -28,7 +46,8 @@ class InfiniteCanvasView(
         val width: Float,
         val tool: Tool,
         val layerId: String = "layer_base",
-        val pressures: MutableList<Float> = mutableListOf()
+        val pressures: MutableList<Float> = mutableListOf(),
+        val preset: BrushPreset = BrushPreset.STUDIO_PEN
     )
 
     private val strokes = mutableListOf<Stroke>()
@@ -40,6 +59,9 @@ class InfiniteCanvasView(
     private val redoStack = mutableListOf<Stroke>()
     private var activeStroke: Stroke? = null
     private var currentTool = Tool.PEN
+    private var currentPreset = BrushPreset.STUDIO_PEN
+    private var pressureEnabled = true
+    private var brushSmoothing = true
     private var brushColor = Color.rgb(34, 36, 40)
 
     // Brush size is expressed in screen pixels. It is converted to world units
@@ -77,6 +99,11 @@ class InfiniteCanvasView(
     fun setColor(color: Int) { brushColor = color }
     fun setTool(tool: Tool) { currentTool = tool; invalidate() }
     fun currentTool(): Tool = currentTool
+    fun currentPreset(): BrushPreset = currentPreset
+    fun brushPresets(): List<BrushPreset> = BrushPreset.values().toList()
+    fun setBrushPreset(preset: BrushPreset) { currentPreset = preset; currentTool = if (preset == BrushPreset.ERASER) Tool.ERASER else Tool.PEN; invalidate() }
+    fun setPressureEnabled(enabled: Boolean) { pressureEnabled = enabled }
+    fun setBrushSmoothing(enabled: Boolean) { brushSmoothing = enabled }
     fun layerNames(): List<String> = layers.map { (if (it.visible) "◉ " else "○ ") + it.name + if (it.id == activeLayerId) " ✓" else "" }
     fun addLayer() { val layer = CanvasLayer("layer_" + java.util.UUID.randomUUID().toString().take(8), "Layer " + (layers.size + 1)); layers.add(layer); activeLayerId = layer.id; persist(); invalidate() }
     fun selectLayer(index: Int) { if (index in layers.indices) { activeLayerId = layers[index].id; persist() } }
@@ -175,12 +202,22 @@ class InfiniteCanvasView(
 
     private fun drawStroke(canvas: Canvas, stroke: Stroke) {
         if (stroke.points.isEmpty()) return
+        val preset = stroke.preset
         strokePaint.color = if (stroke.tool == Tool.ERASER) Color.rgb(250, 250, 249) else stroke.color
+        strokePaint.alpha = if (stroke.tool == Tool.ERASER) 255 else preset.opacity
+        strokePaint.pathEffect = when (preset.texture) {
+            2 -> DashPathEffect(floatArrayOf(1.2f, 1.0f), 0f)
+            4 -> android.graphics.DiscretePathEffect(1f, 0f)
+            else -> null
+        }
+        strokePaint.maskFilter = if (preset.texture == 3) BlurMaskFilter(stroke.width * 0.7f, BlurMaskFilter.Blur.NORMAL) else null
         if (stroke.points.size == 1) {
             dotPaint.color = strokePaint.color
             val point = stroke.points[0]
             val pressure = stroke.pressures.firstOrNull() ?: 1f
-            canvas.drawCircle(point.x, point.y, stroke.width * pressure / 2f, dotPaint)
+            dotPaint.alpha = strokePaint.alpha
+            canvas.drawCircle(point.x, point.y, stroke.width * preset.widthFactor * pressure / 2f, dotPaint)
+            dotPaint.alpha = 255
             return
         }
         for (i in 1 until stroke.points.size) {
@@ -188,9 +225,13 @@ class InfiniteCanvasView(
             val b = stroke.points[i]
             val pa = stroke.pressures.getOrNull(i - 1) ?: 1f
             val pb = stroke.pressures.getOrNull(i) ?: pa
-            strokePaint.strokeWidth = stroke.width * ((pa + pb) / 2f)
+            strokePaint.strokeWidth = stroke.width * preset.widthFactor * ((pa + pb) / 2f)
+            if (!brushSmoothing && preset.texture != 4) strokePaint.pathEffect = null
             canvas.drawLine(a.x, a.y, b.x, b.y, strokePaint)
         }
+        strokePaint.alpha = 255
+        strokePaint.pathEffect = null
+        strokePaint.maskFilter = null
     }
 
     override fun onHoverEvent(event: MotionEvent): Boolean {
@@ -225,8 +266,9 @@ class InfiniteCanvasView(
                 if (eventTool == Tool.LASSO) { lassoPoints.clear(); lassoPoints.add(point); selected.clear(); invalidate(); return true }
                 val widthWorld = (brushWidthScreen / zoom).coerceIn(0.000001f, 100000000f)
                 val actualWidth = if (eventTool == Tool.ERASER) widthWorld * 3f else widthWorld
-                val pressure = if (isStylus) normalizedPressure(event.pressure) else 1f
-                activeStroke = Stroke(mutableListOf(point), brushColor, actualWidth, eventTool, activeLayerId, mutableListOf(pressure))
+                val pressure = if (isStylus && pressureEnabled) normalizedPressure(event.pressure) else 1f
+                val preset = if (eventTool == Tool.ERASER) BrushPreset.ERASER else currentPreset
+                activeStroke = Stroke(mutableListOf(point), brushColor, actualWidth, eventTool, activeLayerId, mutableListOf(pressure), preset)
                 invalidate()
                 return true
             }
@@ -287,10 +329,10 @@ class InfiniteCanvasView(
                     if (currentTool == Tool.LASSO) { lassoPoints.add(toWorld(event.x, event.y)); invalidate(); return true }
                     val stroke = activeStroke ?: return true
                     for (i in 0 until event.historySize) {
-                        val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) normalizedPressure(event.getHistoricalPressure(0, i)) else 1f
+                        val pressure = if (pressureEnabled && (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER)) normalizedPressure(event.getHistoricalPressure(0, i)) else 1f
                         appendPoint(stroke, toWorld(event.getHistoricalX(0, i), event.getHistoricalY(0, i)), pressure)
                     }
-                    val pressure = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) normalizedPressure(event.pressure) else 1f
+                    val pressure = if (pressureEnabled && (event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER)) normalizedPressure(event.pressure) else 1f
                     appendPoint(stroke, toWorld(event.x, event.y), pressure)
                 }
                 invalidate()
@@ -369,6 +411,7 @@ class InfiniteCanvasView(
             item.put("color", stroke.color)
             item.put("width", stroke.width.toDouble())
             item.put("tool", stroke.tool.name)
+            item.put("preset", stroke.preset.name)
             item.put("layerId", stroke.layerId)
             val pressureArray = JSONArray()
             stroke.points.indices.forEach { index -> pressureArray.put((stroke.pressures.getOrNull(index) ?: 1f).toDouble()) }
@@ -444,7 +487,8 @@ class InfiniteCanvasView(
                     item.optDouble("width", 4.2).toFloat(),
                     runCatching { Tool.valueOf(item.optString("tool", "PEN")) }.getOrDefault(Tool.PEN),
                     item.optString("layerId", layers.first().id),
-                    pressures
+                    pressures,
+                    runCatching { BrushPreset.valueOf(item.optString("preset", "STUDIO_PEN")) }.getOrDefault(BrushPreset.STUDIO_PEN)
                 ))
             }
             zoom = root.optDouble("zoom", 1.0).toFloat().coerceIn(0.000001f, 1000000f)
