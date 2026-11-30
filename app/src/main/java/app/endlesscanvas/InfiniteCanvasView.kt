@@ -552,12 +552,19 @@ class InfiniteCanvasView(
         }
 
         val padding = 48f
-        val outW = (maxX - minX + padding * 2).roundToInt().coerceIn(1, 8192)
-        val outH = (maxY - minY + padding * 2).roundToInt().coerceIn(1, 8192)
+        val contentW = max(1f, maxX - minX + padding * 2f)
+        val contentH = max(1f, maxY - minY + padding * 2f)
+        // Keep exports within practical phone memory limits while preserving the full drawing.
+        val maxDimension = 4096f
+        val maxPixels = 16_000_000f
+        val scale = minOf(1f, maxDimension / max(contentW, contentH), sqrt(maxPixels / (contentW * contentH)))
+        val outW = (contentW * scale).roundToInt().coerceAtLeast(1)
+        val outH = (contentH * scale).roundToInt().coerceAtLeast(1)
         runCatching {
             val bitmap = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
             val exportCanvas = Canvas(bitmap)
             exportCanvas.drawColor(Color.rgb(250, 250, 249))
+            exportCanvas.scale(scale, scale)
             exportCanvas.translate(-minX + padding, -minY + padding)
             exportStrokes.forEach { drawStroke(exportCanvas, it) }
             val values = ContentValues().apply {
