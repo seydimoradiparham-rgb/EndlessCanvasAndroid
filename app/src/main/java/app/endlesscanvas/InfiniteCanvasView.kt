@@ -324,7 +324,7 @@ class InfiniteCanvasView(
             panX = root.optDouble("panX", 0.0).toFloat()
             panY = root.optDouble("panY", 0.0).toFloat()
             brushWidthScreen = root.optDouble("brushWidthScreen", 4.2).toFloat().coerceIn(0.6f, 90f)
-            hasViewport = root.has("panX") && root.has("panY")
+            hasViewport = root.has("panX") && root.has("panY") && !(panX == 0f && panY == 0f)
             onStrokeCountChanged(strokes.size)
         }
     }
