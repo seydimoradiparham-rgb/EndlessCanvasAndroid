@@ -279,7 +279,7 @@ class MainActivity : Activity() {
     }
 
     private fun editorMenu(project: CanvasProject, drawing: InfiniteCanvasView) {
-        val options = arrayOf("Rename project", "Clear canvas", "Export PNG", "Project details")
+        val options = arrayOf("Rename project", "Clear canvas", "Export PNG", "Project details", "Samsung S Pen controls")
         AlertDialog.Builder(this).setItems(options) { _, which ->
             when (which) {
                 0 -> renameProjectFromEditor(project, drawing)
@@ -289,6 +289,9 @@ class MainActivity : Activity() {
                 3 -> AlertDialog.Builder(this).setTitle(project.name)
                     .setMessage("Stored locally on this device. " + project.strokeCount + " strokes.")
                     .setPositiveButton("OK", null).show()
+                4 -> AlertDialog.Builder(this).setTitle("Samsung S Pen")
+                    .setMessage("Pressure sensitivity: supported on compatible S Pen devices.\\n\\nHover cursor: shown when the device reports stylus hover.\\n\\nEraser tip: switches to the eraser automatically when exposed by the pen.\\n\\nSide button: toggles the eraser on devices that report the primary stylus button.\\n\\nPalm handling: finger input is ignored while the stylus interaction is active.\\n\\nAvailability depends on the Samsung device, Android version and pen hardware.")
+                    .setPositiveButton("Got it", null).show()
             }
         }.show()
     }
