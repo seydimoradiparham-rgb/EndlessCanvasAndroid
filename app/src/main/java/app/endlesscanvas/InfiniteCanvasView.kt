@@ -37,6 +37,26 @@ class InfiniteCanvasView(
         CHALK("Chalk", "⁙", 82, 1.5f, 2),
         CRAYON("Crayon", "▧", 88, 1.8f, 2),
         PIXEL("Pixel Brush", "▦", 100, 1.0f, 4),
+        MECHANICAL_PENCIL("Mechanical Pencil", "✏", 92, 0.72f, 2),
+        COLORED_PENCIL("Colored Pencil", "✎", 86, 1.05f, 2),
+        CHARCOAL("Charcoal", "▨", 76, 1.65f, 6),
+        SOFT_CHARCOAL("Soft Charcoal", "◍", 52, 2.2f, 3),
+        PASTEL("Pastel", "▧", 88, 1.7f, 6),
+        WATERCOLOR("Watercolor", "♧", 38, 3.4f, 3),
+        GOUACHE("Gouache", "◉", 82, 2.6f, 5),
+        OIL_PAINT("Oil Paint", "●", 94, 3.0f, 7),
+        ROUND_BRUSH("Round Brush", "●", 100, 1.8f, 0),
+        FLAT_BRUSH("Flat Brush", "▬", 94, 2.2f, 5),
+        DRY_BRUSH("Dry Brush", "▤", 92, 1.9f, 6),
+        SPLATTER("Splatter Brush", "⁙", 74, 2.0f, 4),
+        FOUNTAIN_PEN("Fountain Pen", "✒", 100, 1.05f, 0),
+        DIP_PEN("Dip Pen", "✍", 96, 1.3f, 1),
+        FINE_LINER("Fine Liner", "│", 100, 0.48f, 0),
+        FELT_TIP("Felt Tip", "▰", 88, 1.65f, 0),
+        CHISEL_MARKER("Chisel Marker", "▱", 54, 3.1f, 5),
+        SOFT_ERASER("Soft Eraser", "◩", 100, 3.8f, 3),
+        HARD_ERASER("Hard Eraser", "▰", 100, 2.5f, 0),
+        LARGE_ERASER("Large Eraser", "◧", 100, 7.0f, 0),
         ERASER("Precision Eraser", "◩", 100, 3.0f, 0)
     }
 
@@ -98,11 +118,11 @@ class InfiniteCanvasView(
     }
 
     fun setColor(color: Int) { brushColor = color }
-    fun setTool(tool: Tool) { currentTool = tool; if (tool == Tool.PEN && currentPreset == BrushPreset.ERASER) currentPreset = BrushPreset.STUDIO_PEN; invalidate() }
+    fun setTool(tool: Tool) { currentTool = tool; if (tool == Tool.PEN && currentPreset.name.endsWith("ERASER")) currentPreset = BrushPreset.STUDIO_PEN; invalidate() }
     fun currentTool(): Tool = currentTool
     fun currentPreset(): BrushPreset = currentPreset
     fun brushPresets(): List<BrushPreset> = BrushPreset.values().toList()
-    fun setBrushPreset(preset: BrushPreset) { currentPreset = preset; currentTool = if (preset == BrushPreset.ERASER) Tool.ERASER else Tool.PEN; invalidate() }
+    fun setBrushPreset(preset: BrushPreset) { currentPreset = preset; currentTool = if (preset.name.endsWith("ERASER")) Tool.ERASER else Tool.PEN; invalidate() }
     fun setPressureEnabled(enabled: Boolean) { pressureEnabled = enabled }
     fun setBrushSmoothing(enabled: Boolean) { brushSmoothing = enabled }
     fun setPalmRejectionEnabled(enabled: Boolean) { palmRejectionEnabled = enabled }
@@ -210,6 +230,9 @@ class InfiniteCanvasView(
         strokePaint.pathEffect = when (preset.texture) {
             2 -> DashPathEffect(floatArrayOf(1.2f, 1.0f), 0f)
             4 -> android.graphics.DiscretePathEffect(1f, 0f)
+            5 -> DashPathEffect(floatArrayOf(5f, 1.4f), 0f)
+            6 -> android.graphics.DiscretePathEffect(2.2f, 1.3f)
+            7 -> CornerPathEffect(max(1f, stroke.width * 0.16f))
             else -> null
         }
         strokePaint.maskFilter = if (preset.texture == 3) BlurMaskFilter(stroke.width * 0.7f, BlurMaskFilter.Blur.NORMAL) else null
