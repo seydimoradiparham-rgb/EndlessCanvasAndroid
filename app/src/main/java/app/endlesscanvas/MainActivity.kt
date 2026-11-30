@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -257,8 +258,7 @@ class MainActivity : Activity() {
                 setOnClickListener {
                     drawing.setBrushPreset(preset)
                     styleTools()
-                    ToastMessage.show(this@MainActivity, preset.title + " selected")
-                    (scroll.parent as? android.view.ViewGroup)?.let { (it.parent as? android.view.ViewGroup)?.let { parent -> parent.removeView(it) } }
+                    Toast.makeText(this@MainActivity, preset.title + " selected", Toast.LENGTH_SHORT).show()
                 }
             }
             item.addView(text(preset.symbol, 23f, INK, true), LinearLayout.LayoutParams(dp(42), dp(42)))
@@ -341,7 +341,7 @@ class MainActivity : Activity() {
                     .putBoolean("haptics", haptics.isChecked).apply()
                 drawing.setPressureEnabled(pressure.isChecked)
                 drawing.setBrushSmoothing(smoothing.isChecked)
-                ToastMessage.show(this, "Studio settings saved")
+                Toast.makeText(this, "Studio settings saved", Toast.LENGTH_SHORT).show()
             }.show()
         drawing.setPressureEnabled(prefs.getBoolean("pressure", true))
         drawing.setBrushSmoothing(prefs.getBoolean("smoothing", true))
