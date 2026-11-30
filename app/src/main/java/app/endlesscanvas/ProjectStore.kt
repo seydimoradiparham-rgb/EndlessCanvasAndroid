@@ -47,6 +47,25 @@ class ProjectStore(context: Context) {
         return p
     }
 
+    fun duplicate(sourceId: String): CanvasProject? {
+        val source = all().firstOrNull { it.id == sourceId } ?: return null
+        val sourceFile = canvasFile(sourceId)
+        if (!sourceFile.exists()) return null
+        val copiedText = runCatching { sourceFile.readText() }.getOrNull() ?: return null
+        val strokeCount = runCatching { JSONObject(copiedText).optJSONArray("strokes")?.length() ?: 0 }.getOrDefault(0)
+        val copy = CanvasProject(
+            id = "canvas_" + java.util.UUID.randomUUID().toString().replace("-", "").take(12),
+            name = source.name + " copy",
+            updatedAt = System.currentTimeMillis(),
+            strokeCount = strokeCount
+        )
+        canvasFile(copy.id).writeText(copiedText)
+        val list = all()
+        list.add(0, copy)
+        saveIndex(list)
+        return copy
+    }
+
     fun rename(id: String, name: String) {
         val list = all()
         list.firstOrNull { it.id == id }?.let {
