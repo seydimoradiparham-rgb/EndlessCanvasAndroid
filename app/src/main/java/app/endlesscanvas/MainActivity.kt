@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private var activeColor = INK
     private var penButton: TextView? = null
     private var eraserButton: TextView? = null
+    private var lassoButton: TextView? = null
     private var sizeValue: TextView? = null
     private val colors = listOf(INK, Color.rgb(227,78,84), Color.rgb(240,145,62), Color.rgb(229,190,67), Color.rgb(77,157,111), Color.rgb(69,133,207), Color.rgb(133,103,194), Color.rgb(218,111,158), Color.WHITE)
 
@@ -171,6 +172,8 @@ class MainActivity : Activity() {
         top.addView(roundButton("↶", "Undo") { drawing.undo() })
         top.addView(roundButton("↷", "Redo") { drawing.redo() })
         top.addView(roundButton("⌖", "Recenter") { drawing.centerView() })
+        top.addView(roundButton("▤", "Layers") { layerManager(drawing) })
+        top.addView(roundButton("◇", "Selection") { selectionMenu(drawing) })
         top.addView(roundButton("⋯", "More") { editorMenu(project, drawing) })
         root.addView(top, FrameLayout.LayoutParams(-1, dp(52), Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
 
@@ -181,8 +184,10 @@ class MainActivity : Activity() {
         val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         penButton = toolButton("✎", "Pen") { drawing.setTool(InfiniteCanvasView.Tool.PEN); styleTools() }
         eraserButton = toolButton("◩", "Eraser") { drawing.setTool(InfiniteCanvasView.Tool.ERASER); styleTools() }
+        lassoButton = toolButton("⌁", "Lasso") { drawing.setTool(InfiniteCanvasView.Tool.LASSO); styleTools() }
         toolRow.addView(penButton, LinearLayout.LayoutParams(0, dp(42), 1f))
         toolRow.addView(eraserButton, LinearLayout.LayoutParams(0, dp(42), 1f))
+        toolRow.addView(lassoButton, LinearLayout.LayoutParams(0, dp(42), 1f))
         toolRow.addView(toolButton("−", "Smaller") { drawing.adjustBrush(-1f); updateSize() }, LinearLayout.LayoutParams(0, dp(42), 1f))
         toolRow.addView(toolButton("+", "Larger") { drawing.adjustBrush(1f); updateSize() }, LinearLayout.LayoutParams(0, dp(42), 1f))
         toolRow.addView(toolButton("⇧", "Export PNG") { drawing.exportPng() }, LinearLayout.LayoutParams(0, dp(42), 1f))
@@ -231,6 +236,48 @@ class MainActivity : Activity() {
         styleTools()
     }
 
+
+    private fun layerManager(drawing: InfiniteCanvasView) {
+        val names = drawing.layerNames().toTypedArray()
+        AlertDialog.Builder(this).setTitle("Layers")
+            .setItems(names) { _, index ->
+                val actions = arrayOf("Set active", "Show / hide", "Rename", "Move up", "Move down", "Delete")
+                AlertDialog.Builder(this).setTitle(names[index]).setItems(actions) { _, action ->
+                    when (action) {
+                        0 -> drawing.selectLayer(index)
+                        1 -> drawing.toggleLayer(index)
+                        2 -> {
+                            val input = EditText(this).apply { setText(names[index].replace("◉ ", "").replace("○ ", "").replace(" ✓", "")) }
+                            AlertDialog.Builder(this).setTitle("Rename layer").setView(input)
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Save") { _, _ -> drawing.renameLayer(index, input.text.toString()) }.show()
+                        }
+                        3 -> drawing.moveLayer(index, -1)
+                        4 -> drawing.moveLayer(index, 1)
+                        5 -> AlertDialog.Builder(this).setTitle("Delete layer?")
+                            .setMessage("All strokes on this layer will be removed.")
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Delete") { _, _ -> drawing.deleteLayer(index) }.show()
+                    }
+                }.setNegativeButton("Close", null).show()
+            }.setPositiveButton("＋ New layer") { _, _ -> drawing.addLayer() }
+            .setNegativeButton("Done", null).show()
+    }
+
+    private fun selectionMenu(drawing: InfiniteCanvasView) {
+        val options = arrayOf("Scale to 50%", "Scale to 150%", "Rotate 90°", "Delete selection", "Clear selection")
+        AlertDialog.Builder(this).setTitle("Selection · " + drawing.selectionCount() + " strokes")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> drawing.transformSelection(0.5f)
+                    1 -> drawing.transformSelection(1.5f)
+                    2 -> drawing.transformSelection(1f, 90f)
+                    3 -> drawing.deleteSelection()
+                    4 -> drawing.clearSelection()
+                }
+            }.show()
+    }
+
     private fun editorMenu(project: CanvasProject, drawing: InfiniteCanvasView) {
         val options = arrayOf("Rename project", "Clear canvas", "Export PNG", "Project details")
         AlertDialog.Builder(this).setItems(options) { _, which ->
@@ -262,6 +309,10 @@ class MainActivity : Activity() {
         }
         eraserButton?.let {
             it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.ERASER) SOFT else Color.TRANSPARENT, 13)
+            it.setTextColor(INK)
+        }
+        lassoButton?.let {
+            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.LASSO) SOFT else Color.TRANSPARENT, 13)
             it.setTextColor(INK)
         }
     }
