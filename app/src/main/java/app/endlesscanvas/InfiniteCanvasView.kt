@@ -529,16 +529,20 @@ class InfiniteCanvasView(
     }
 
     fun exportPng() {
-        if (strokes.isEmpty()) {
-            Toast.makeText(context, "Nothing to export yet", Toast.LENGTH_SHORT).show()
+        val visibleLayerIds = layers.filter { it.visible }.map { it.id }.toSet()
+        val exportStrokes = strokes.filter { it.layerId in visibleLayerIds }
+        if (exportStrokes.isEmpty()) {
+            Toast.makeText(context, "Nothing visible to export", Toast.LENGTH_SHORT).show()
             return
         }
+
         var minX = Float.MAX_VALUE
         var minY = Float.MAX_VALUE
         var maxX = -Float.MAX_VALUE
         var maxY = -Float.MAX_VALUE
-        strokes.forEach { stroke ->
-            val radius = stroke.width / 2f
+        exportStrokes.forEach { stroke ->
+            val pressureMax = (stroke.pressures.maxOrNull() ?: 1f).coerceAtLeast(1f)
+            val radius = stroke.width * stroke.preset.widthFactor * pressureMax / 2f
             stroke.points.forEach { point ->
                 minX = min(minX, point.x - radius)
                 minY = min(minY, point.y - radius)
@@ -546,6 +550,7 @@ class InfiniteCanvasView(
                 maxY = max(maxY, point.y + radius)
             }
         }
+
         val padding = 48f
         val outW = (maxX - minX + padding * 2).roundToInt().coerceIn(1, 8192)
         val outH = (maxY - minY + padding * 2).roundToInt().coerceIn(1, 8192)
@@ -554,7 +559,7 @@ class InfiniteCanvasView(
             val exportCanvas = Canvas(bitmap)
             exportCanvas.drawColor(Color.rgb(250, 250, 249))
             exportCanvas.translate(-minX + padding, -minY + padding)
-            strokes.forEach { drawStroke(exportCanvas, it) }
+            exportStrokes.forEach { drawStroke(exportCanvas, it) }
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, "EndlessCanvas-" + System.currentTimeMillis() + ".png")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
