@@ -8,301 +8,301 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
-    private lateinit var canvas: InfiniteCanvasView
-    private lateinit var sizeLabel: TextView
-    private lateinit var sizeSlider: SeekBar
-    private lateinit var penButton: TextView
-    private lateinit var eraserButton: TextView
-    private lateinit var palette: LinearLayout
-
+    private lateinit var store: ProjectStore
+    private var currentProject: CanvasProject? = null
+    private var canvas: InfiniteCanvasView? = null
     private var activeColor = INK
-    private var activeTool = InfiniteCanvasView.Tool.PEN
-    private val colors = listOf(
-        INK, Color.rgb(226, 76, 82), Color.rgb(242, 145, 62),
-        Color.rgb(231, 190, 65), Color.rgb(75, 157, 111),
-        Color.rgb(67, 133, 208), Color.rgb(132, 103, 194),
-        Color.rgb(218, 112, 159), Color.WHITE
-    )
+    private var penButton: TextView? = null
+    private var eraserButton: TextView? = null
+    private var sizeValue: TextView? = null
+    private val colors = listOf(INK, Color.rgb(227,78,84), Color.rgb(240,145,62), Color.rgb(229,190,67), Color.rgb(77,157,111), Color.rgb(69,133,207), Color.rgb(133,103,194), Color.rgb(218,111,158), Color.WHITE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        store = ProjectStore(this)
+        applySystemBars()
+        showHome()
+    }
+
+    private fun applySystemBars() {
         window.statusBarColor = PAPER
         window.navigationBarColor = PAPER
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+    }
 
-        val root = FrameLayout(this).apply { setBackgroundColor(PAPER) }
-        canvas = InfiniteCanvasView(this)
-        root.addView(canvas, FrameLayout.LayoutParams(-1, -1))
+    private fun showHome() {
+        canvas = null
+        currentProject = null
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(PAPER) }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(30)) }
 
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(text("endless canvas", 23f, INK, true), LinearLayout.LayoutParams(0, dp(48), 1f))
+        header.addView(roundButton("⚙", "Settings") {
+            AlertDialog.Builder(this).setTitle("Settings").setMessage("Workspace preferences and canvas options.").setPositiveButton("OK", null).show()
+        })
+        content.addView(header)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(37,39,48), Color.rgb(63,66,83), Color.rgb(93,91,126))).apply { cornerRadius = dp(27).toFloat() }
+            setPadding(dp(21), dp(22), dp(21), dp(21))
+            elevation = dp(4).toFloat()
         }
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(13), 0, dp(17), 0)
-            background = pill(Color.WHITE, 28)
-            elevation = dp(5).toFloat()
+        hero.addView(text("A space for every idea.", 22f, Color.WHITE, true))
+        hero.addView(text("Think freely. Draw endlessly.", 13f, Color.rgb(218,219,228), false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
+        val create = TextView(this).apply {
+            text = "＋   New canvas"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(INK)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            background = rounded(Color.WHITE, 16); setPadding(dp(17), 0, dp(17), 0)
+            setOnClickListener { createProject() }
         }
-        val mark = TextView(this).apply {
-            text = "e"
-            textSize = 21f
-            typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(INK)
+        hero.addView(create, LinearLayout.LayoutParams(-2, dp(47)).apply { topMargin = dp(20) })
+        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(15) })
+
+        val projects = store.all()
+        val section = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        section.addView(text("Your projects", 18f, INK, true), LinearLayout.LayoutParams(0, dp(52), 1f))
+        section.addView(text(projects.size.toString() + " canvases", 11f, MUTED, false))
+        content.addView(section, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+
+        if (projects.isEmpty()) {
+            val empty = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = rounded(Color.WHITE, 22)
+                setPadding(dp(22), dp(27), dp(22), dp(27))
+            }
+            empty.addView(text("Your canvas library is empty", 15f, INK, true))
+            empty.addView(text("Create your first project and start exploring.", 12f, MUTED, false), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
+            content.addView(empty, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        } else {
+            projects.forEachIndexed { index, project ->
+                content.addView(projectCard(project), LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (index == 0) dp(2) else dp(11) })
             }
         }
-        brand.addView(mark, LinearLayout.LayoutParams(dp(31), dp(31)))
-        val titleBlock = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, 0, 0)
-        }
-        titleBlock.addView(label("ENDLESS CANVAS", 11f, INK, true))
-        titleBlock.addView(label("Untitled canvas", 10f, MUTED, false))
-        brand.addView(titleBlock)
+        val footer = text("PRIVATE WORKSPACE  ·  STORED ON THIS DEVICE", 9f, MUTED, true)
+        footer.gravity = Gravity.CENTER
+        content.addView(footer, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(12) })
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, -1))
+        setContentView(root)
+    }
 
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            background = pill(Color.WHITE, 26)
-            elevation = dp(5).toFloat()
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+    private fun projectCard(project: CanvasProject): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = rounded(Color.WHITE, 21); elevation = dp(1).toFloat()
+            setPadding(dp(12), dp(12), dp(10), dp(12)); setOnClickListener { openProject(project) }
         }
-        actions.addView(iconButton("↶", "Undo") { canvas.undo() })
-        actions.addView(iconButton("↷", "Redo") { canvas.redo() })
-        actions.addView(iconButton("⌖", "Center canvas") { canvas.centerView() })
-        actions.addView(iconButton("⋯", "More options") { showMore() })
-
-        topBar.addView(brand, LinearLayout.LayoutParams(0, dp(54), 1f))
-        topBar.addView(actions, LinearLayout.LayoutParams(-2, dp(52)))
-        val topParams = FrameLayout.LayoutParams(-1, dp(58), Gravity.TOP)
-        topParams.setMargins(dp(15), dp(12), dp(15), 0)
-        root.addView(topBar, topParams)
-
-        val bottomPanel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(Color.WHITE, 25)
-            elevation = dp(12).toFloat()
-            setPadding(dp(13), dp(12), dp(13), dp(12))
+        val preview = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.rgb(239,239,243), Color.rgb(224,225,233))).apply { cornerRadius = dp(15).toFloat() }
         }
+        preview.addView(TextView(this).apply { text = "∞"; textSize = 39f; gravity = Gravity.CENTER; setTextColor(Color.rgb(167,169,183)) }, FrameLayout.LayoutParams(-1, -1))
+        card.addView(preview, LinearLayout.LayoutParams(dp(75), dp(75)))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(13), 0, dp(5), 0) }
+        info.addView(text(project.name, 14f, INK, true))
+        val date = SimpleDateFormat("MMM d · HH:mm", Locale.getDefault()).format(Date(project.updatedAt))
+        info.addView(text(project.strokeCount.toString() + " strokes  ·  " + date, 10f, MUTED, false), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        card.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+        card.addView(roundButton("⋯", "Project options") { projectMenu(project) })
+        return card
+    }
 
-        val toolRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        penButton = toolTile("✎", "Pen") { selectTool(InfiniteCanvasView.Tool.PEN) }
-        eraserButton = toolTile("◩", "Eraser") { selectTool(InfiniteCanvasView.Tool.ERASER) }
-        toolRow.addView(penButton, weightedTile())
-        toolRow.addView(eraserButton, weightedTile())
-        toolRow.addView(verticalDivider())
-        toolRow.addView(toolTile("−", "Smaller brush") {
-            canvas.adjustBrush(-1.5f)
-            sizeSlider.progress = (sizeSlider.progress - 4).coerceAtLeast(0)
-            updateSizeLabel()
-        }, weightedTile())
-        toolRow.addView(toolTile("+", "Larger brush") {
-            canvas.adjustBrush(1.5f)
-            sizeSlider.progress = (sizeSlider.progress + 4).coerceAtMost(100)
-            updateSizeLabel()
-        }, weightedTile())
-        toolRow.addView(verticalDivider())
-        toolRow.addView(toolTile("⇧", "Export PNG") { canvas.exportPng() }, weightedTile())
-        bottomPanel.addView(toolRow)
+    private fun createProject() {
+        val input = EditText(this).apply { hint = "Untitled canvas"; setSingleLine(true); setTextColor(INK) }
+        AlertDialog.Builder(this).setTitle("Create a canvas").setMessage("Give your new space a name.").setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                openProject(store.create(input.text.toString().ifBlank { "Untitled Canvas" }))
+            }.show()
+    }
 
-        val divider = View(this).apply { setBackgroundColor(LINE) }
-        val dividerParams = LinearLayout.LayoutParams(-1, dp(1))
-        dividerParams.setMargins(0, dp(11), 0, dp(9))
-        bottomPanel.addView(divider, dividerParams)
+    private fun projectMenu(project: CanvasProject) {
+        val actions = arrayOf("Open", "Rename", "Duplicate", "Delete")
+        AlertDialog.Builder(this).setItems(actions) { _, which ->
+            when (which) {
+                0 -> openProject(project)
+                1 -> renameProject(project)
+                2 -> {
+                    val copy = store.create(project.name + " copy")
+                    val source = store.fileFor(project.id)
+                    if (source.exists()) source.copyTo(store.fileFor(copy.id), overwrite = true)
+                    showHome()
+                }
+                3 -> AlertDialog.Builder(this).setTitle("Delete project?")
+                    .setMessage("\"" + project.name + "\" will be removed from this device.")
+                    .setNegativeButton("Cancel", null)
+                    .setPositiveButton("Delete") { _, _ -> store.delete(project.id); showHome() }.show()
+            }
+        }.show()
+    }
 
-        val colorHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        colorHeader.addView(label("COLOR", 9f, MUTED, true), LinearLayout.LayoutParams(0, -2, 1f))
-        colorHeader.addView(label("BRUSH SIZE", 9f, MUTED, true))
-        sizeLabel = label("4.2", 10f, INK, true)
-        val sizeLabelParams = LinearLayout.LayoutParams(dp(31), -2)
-        sizeLabelParams.marginStart = dp(7)
-        colorHeader.addView(sizeLabel, sizeLabelParams)
-        bottomPanel.addView(colorHeader)
+    private fun renameProject(project: CanvasProject) {
+        val input = EditText(this).apply { setText(project.name); setSingleLine(true) }
+        AlertDialog.Builder(this).setTitle("Rename project").setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ -> store.rename(project.id, input.text.toString()); showHome() }.show()
+    }
 
-        val controlRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+    private fun openProject(project: CanvasProject) {
+        currentProject = project
+        val root = FrameLayout(this).apply { setBackgroundColor(PAPER) }
+        val drawing = InfiniteCanvasView(this, store.fileFor(project.id)) { count -> store.updateStats(project.id, count) }
+        canvas = drawing
+        root.addView(drawing, FrameLayout.LayoutParams(-1, -1))
+
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(roundButton("‹", "Back to projects") { drawing.saveNow(); showHome() })
+        val titleBlock = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(11), 0, 0, 0) }
+        titleBlock.addView(text(project.name, 13f, INK, true))
+        titleBlock.addView(text("CANVAS", 9f, MUTED, true))
+        top.addView(titleBlock, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(roundButton("↶", "Undo") { drawing.undo() })
+        top.addView(roundButton("↷", "Redo") { drawing.redo() })
+        top.addView(roundButton("⌖", "Recenter") { drawing.centerView() })
+        top.addView(roundButton("⋯", "More") { editorMenu(project, drawing) })
+        root.addView(top, FrameLayout.LayoutParams(-1, dp(52), Gravity.TOP).apply { setMargins(dp(12), dp(10), dp(12), 0) })
+
+        val dock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = rounded(Color.WHITE, 24)
+            elevation = dp(10).toFloat(); setPadding(dp(12), dp(10), dp(12), dp(10))
         }
-        palette = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val toolRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        penButton = toolButton("✎", "Pen") { drawing.setTool(InfiniteCanvasView.Tool.PEN); styleTools() }
+        eraserButton = toolButton("◩", "Eraser") { drawing.setTool(InfiniteCanvasView.Tool.ERASER); styleTools() }
+        toolRow.addView(penButton, LinearLayout.LayoutParams(0, dp(42), 1f))
+        toolRow.addView(eraserButton, LinearLayout.LayoutParams(0, dp(42), 1f))
+        toolRow.addView(toolButton("−", "Smaller") { drawing.adjustBrush(-1f); updateSize() }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        toolRow.addView(toolButton("+", "Larger") { drawing.adjustBrush(1f); updateSize() }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        toolRow.addView(toolButton("⇧", "Export PNG") { drawing.exportPng() }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        dock.addView(toolRow)
+
+        val colorRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
         colors.forEach { color ->
             val swatch = View(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(color)
-                    setStroke(dp(1), if (color == Color.WHITE) LINE else Color.TRANSPARENT)
-                }
-                contentDescription = "Select color"
-                setOnClickListener {
-                    activeColor = color
-                    canvas.setColor(color)
-                    selectTool(InfiniteCanvasView.Tool.PEN)
-                    refreshPalette()
-                }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color); setStroke(dp(1), if (color == Color.WHITE) LINE else Color.TRANSPARENT) }
+                setOnClickListener { activeColor = color; drawing.setColor(color); drawing.setTool(InfiniteCanvasView.Tool.PEN); styleTools() }
             }
-            val lp = LinearLayout.LayoutParams(dp(22), dp(22))
-            lp.marginEnd = dp(9)
-            palette.addView(swatch, lp)
+            colorRow.addView(swatch, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(8) })
         }
-        controlRow.addView(palette, LinearLayout.LayoutParams(0, dp(38), 1f))
-        sizeSlider = SeekBar(this).apply {
-            max = 100
-            progress = 14
+        dock.addView(colorRow)
+
+        val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        sizeRow.addView(text("SIZE", 9f, MUTED, true))
+        sizeValue = text("4.2 px", 10f, INK, true)
+        sizeRow.addView(sizeValue, LinearLayout.LayoutParams(dp(52), -2).apply { marginStart = dp(8) })
+        val slider = SeekBar(this).apply {
+            max = 100; progress = 10
             progressTintList = android.content.res.ColorStateList.valueOf(INK)
             thumbTintList = android.content.res.ColorStateList.valueOf(INK)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(LINE)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                     if (fromUser) {
-                        val value = 0.8f + progress * 0.42f
-                        canvas.setBrushWidth(value)
-                        updateSizeLabel(value)
+                        val px = 1f + progress * 0.55f
+                        drawing.setBrushWidth(px)
+                        sizeValue?.text = String.format(Locale.getDefault(), "%.1f px", px)
                     }
                 }
                 override fun onStartTrackingTouch(seekBar: SeekBar?) {}
                 override fun onStopTrackingTouch(seekBar: SeekBar?) {}
             })
         }
-        controlRow.addView(sizeSlider, LinearLayout.LayoutParams(dp(112), dp(34)))
-        bottomPanel.addView(controlRow)
+        sizeRow.addView(slider, LinearLayout.LayoutParams(0, dp(32), 1f))
+        dock.addView(sizeRow)
 
-        val bottomParams = FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM)
-        bottomParams.setMargins(dp(13), 0, dp(13), dp(13))
-        root.addView(bottomPanel, bottomParams)
-
+        val zoomRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        zoomRow.addView(text("PINCH TO EXPLORE", 9f, MUTED, true), LinearLayout.LayoutParams(0, -2, 1f))
+        zoomRow.addView(roundButton("−", "Zoom out") { drawing.zoomBy(0.75f) })
+        zoomRow.addView(roundButton("+", "Zoom in") { drawing.zoomBy(1.33f) })
+        dock.addView(zoomRow)
+        root.addView(dock, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(12), 0, dp(12), dp(12)) })
         setContentView(root)
-        selectTool(InfiniteCanvasView.Tool.PEN)
-        refreshPalette()
-        updateSizeLabel(4.2f)
+        styleTools()
     }
 
-    private fun selectTool(tool: InfiniteCanvasView.Tool) {
-        activeTool = tool
-        canvas.setTool(tool)
-        if (tool == InfiniteCanvasView.Tool.PEN) canvas.setColor(activeColor)
-        styleTool(penButton, tool == InfiniteCanvasView.Tool.PEN)
-        styleTool(eraserButton, tool == InfiniteCanvasView.Tool.ERASER)
+    private fun editorMenu(project: CanvasProject, drawing: InfiniteCanvasView) {
+        val options = arrayOf("Rename project", "Clear canvas", "Export PNG", "Project details")
+        AlertDialog.Builder(this).setItems(options) { _, which ->
+            when (which) {
+                0 -> renameProjectFromEditor(project, drawing)
+                1 -> AlertDialog.Builder(this).setTitle("Clear canvas?").setNegativeButton("Cancel", null)
+                    .setPositiveButton("Clear") { _, _ -> drawing.clearCanvas() }.show()
+                2 -> drawing.exportPng()
+                3 -> AlertDialog.Builder(this).setTitle(project.name)
+                    .setMessage("Stored locally on this device. " + project.strokeCount + " strokes.")
+                    .setPositiveButton("OK", null).show()
+            }
+        }.show()
     }
 
-    private fun styleTool(view: TextView, selected: Boolean) {
-        view.background = rounded(if (selected) SOFT else Color.TRANSPARENT, 15)
-        view.setTextColor(if (selected) INK else MUTED)
-    }
-
-    private fun refreshPalette() {
-        for (i in 0 until palette.childCount) {
-            val view = palette.getChildAt(i)
-            val selected = colors[i] == activeColor
-            view.scaleX = if (selected) 1.17f else 1f
-            view.scaleY = if (selected) 1.17f else 1f
-            view.alpha = if (selected) 1f else 0.78f
-        }
-    }
-
-    private fun updateSizeLabel(value: Float = 0.8f + sizeSlider.progress * 0.42f) {
-        sizeLabel.text = String.format("%.1f", value)
-    }
-
-    private fun showMore() {
-        val options = arrayOf("Clear canvas", "Reset canvas position", "About Endless Canvas")
-        AlertDialog.Builder(this)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> AlertDialog.Builder(this)
-                        .setTitle("Clear canvas?")
-                        .setMessage("This removes all strokes from the current canvas.")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Clear") { _, _ -> canvas.clearCanvas() }
-                        .show()
-                    1 -> canvas.centerView()
-                    2 -> AlertDialog.Builder(this)
-                        .setTitle("Endless Canvas")
-                        .setMessage("A calm, spacious drawing canvas for Android.")
-                        .setPositiveButton("OK", null).show()
-                }
+    private fun renameProjectFromEditor(project: CanvasProject, drawing: InfiniteCanvasView) {
+        val input = EditText(this).apply { setText(project.name) }
+        AlertDialog.Builder(this).setTitle("Rename project").setView(input).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                store.rename(project.id, input.text.toString()); drawing.saveNow()
+                openProject(store.all().first { it.id == project.id })
             }.show()
     }
 
-    private fun iconButton(symbol: String, description: String, click: () -> Unit) =
-        TextView(this).apply {
-            text = symbol
-            contentDescription = description
-            gravity = Gravity.CENTER
-            textSize = 21f
-            setTextColor(INK)
-            setOnClickListener { click() }
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(44))
+    private fun styleTools() {
+        penButton?.let {
+            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.PEN) SOFT else Color.TRANSPARENT, 13)
+            it.setTextColor(INK)
         }
-
-    private fun toolTile(symbol: String, description: String, click: () -> Unit) =
-        TextView(this).apply {
-            text = symbol
-            contentDescription = description
-            gravity = Gravity.CENTER
-            textSize = 21f
-            setTextColor(MUTED)
-            setOnClickListener { click() }
-            background = rounded(Color.TRANSPARENT, 15)
-            layoutParams = weightedTile()
+        eraserButton?.let {
+            it.background = rounded(if (canvas?.currentTool() == InfiniteCanvasView.Tool.ERASER) SOFT else Color.TRANSPARENT, 13)
+            it.setTextColor(INK)
         }
-
-    private fun weightedTile() = LinearLayout.LayoutParams(0, dp(43), 1f)
-
-    private fun verticalDivider(): View = View(this).apply {
-        setBackgroundColor(LINE)
-        val lp = LinearLayout.LayoutParams(dp(1), dp(25))
-        lp.marginStart = dp(5)
-        lp.marginEnd = dp(5)
-        layoutParams = lp
     }
 
-    private fun label(text: String, size: Float, color: Int, medium: Boolean) =
+    private fun updateSize() { sizeValue?.text = String.format(Locale.getDefault(), "%.1f px", canvas?.brushWidthOnScreen() ?: 4.2f) }
+
+    private fun toolButton(symbol: String, description: String, action: () -> Unit) =
         TextView(this).apply {
-            this.text = text
-            textSize = size
-            setTextColor(color)
+            text = symbol; contentDescription = description; gravity = Gravity.CENTER; textSize = 20f
+            setTextColor(INK); background = rounded(Color.TRANSPARENT, 13); setOnClickListener { action() }
+        }
+
+    private fun roundButton(symbol: String, description: String, action: () -> Unit) =
+        TextView(this).apply {
+            text = symbol; contentDescription = description; gravity = Gravity.CENTER; textSize = 19f
+            setTextColor(INK); background = rounded(Color.WHITE, 15); elevation = dp(2).toFloat()
+            setOnClickListener { action() }
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginStart = dp(3); marginEnd = dp(3) }
+        }
+
+    private fun text(value: String, size: Float, color: Int, medium: Boolean) =
+        TextView(this).apply {
+            text = value; textSize = size; setTextColor(color)
             if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            letterSpacing = if (size <= 11f) 0.07f else 0f
         }
 
-    private fun pill(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-
-    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
+    override fun onPause() { canvas?.saveNow(); super.onPause() }
+
+    @Deprecated("Deprecated in Android API")
+    override fun onBackPressed() {
+        if (canvas != null) { canvas?.saveNow(); showHome() } else super.onBackPressed()
+    }
+
     companion object {
-        private val PAPER = Color.rgb(249, 249, 247)
-        private val INK = Color.rgb(34, 36, 40)
-        private val MUTED = Color.rgb(137, 140, 146)
-        private val LINE = Color.rgb(235, 236, 238)
-        private val SOFT = Color.rgb(242, 243, 244)
+        private val PAPER = Color.rgb(249,249,247)
+        private val INK = Color.rgb(34,36,40)
+        private val MUTED = Color.rgb(137,140,146)
+        private val LINE = Color.rgb(235,236,238)
+        private val SOFT = Color.rgb(241,242,245)
     }
 }
