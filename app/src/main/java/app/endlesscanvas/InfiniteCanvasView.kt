@@ -20,16 +20,22 @@ class InfiniteCanvasView(
     private val onStrokeCountChanged: (Int) -> Unit = {}
 ) : View(context) {
 
-    enum class Tool { PEN, ERASER }
+    enum class Tool { PEN, ERASER, LASSO }
 
     private data class Stroke(
         val points: MutableList<PointF>,
         val color: Int,
         val width: Float,
-        val tool: Tool
+        val tool: Tool,
+        val layerId: String = "layer_base"
     )
 
     private val strokes = mutableListOf<Stroke>()
+    data class CanvasLayer(val id: String, var name: String, var visible: Boolean = true)
+    private val layers = mutableListOf(CanvasLayer("layer_base", "Layer 1"))
+    private var activeLayerId = "layer_base"
+    private val lassoPoints = mutableListOf<PointF>()
+    private val selected = linkedSetOf<Stroke>()
     private val redoStack = mutableListOf<Stroke>()
     private var activeStroke: Stroke? = null
     private var currentTool = Tool.PEN
@@ -56,6 +62,7 @@ class InfiniteCanvasView(
         isDither = true
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(70,120,230); style = Paint.Style.STROKE; strokeWidth = 1.5f; pathEffect = DashPathEffect(floatArrayOf(8f,6f),0f) }
 
     init {
         isFocusable = true
@@ -66,6 +73,23 @@ class InfiniteCanvasView(
     fun setColor(color: Int) { brushColor = color }
     fun setTool(tool: Tool) { currentTool = tool; invalidate() }
     fun currentTool(): Tool = currentTool
+    fun layerNames(): List<String> = layers.map { (if (it.visible) "◉ " else "○ ") + it.name + if (it.id == activeLayerId) " ✓" else "" }
+    fun addLayer() { val layer = CanvasLayer("layer_" + java.util.UUID.randomUUID().toString().take(8), "Layer " + (layers.size + 1)); layers.add(layer); activeLayerId = layer.id; persist(); invalidate() }
+    fun selectLayer(index: Int) { if (index in layers.indices) { activeLayerId = layers[index].id; persist() } }
+    fun toggleLayer(index: Int) { if (index in layers.indices) { layers[index].visible = !layers[index].visible; persist(); invalidate() } }
+    fun renameLayer(index: Int, name: String) { if (index in layers.indices && name.isNotBlank()) { layers[index].name = name; persist() } }
+    fun deleteLayer(index: Int) { if (layers.size > 1 && index in layers.indices) { val id = layers.removeAt(index).id; strokes.removeAll { it.layerId == id }; if (activeLayerId == id) activeLayerId = layers.last().id; selected.clear(); persist(); onStrokeCountChanged(strokes.size); invalidate() } }
+    fun moveLayer(index: Int, delta: Int) { val target = index + delta; if (index in layers.indices && target in layers.indices) { val item = layers.removeAt(index); layers.add(target, item); persist(); invalidate() } }
+    fun selectionCount(): Int = selected.size
+    fun clearSelection() { selected.clear(); invalidate() }
+    fun deleteSelection() { if (selected.isNotEmpty()) { strokes.removeAll(selected); selected.clear(); persist(); onStrokeCountChanged(strokes.size); invalidate() } }
+    fun transformSelection(scale: Float, degrees: Float = 0f) {
+        val pts = selected.flatMap { it.points }; if (pts.isEmpty()) return
+        val cx = pts.map { it.x }.average().toFloat(); val cy = pts.map { it.y }.average().toFloat()
+        val r = Math.toRadians(degrees.toDouble()); val c = kotlin.math.cos(r).toFloat(); val sn = kotlin.math.sin(r).toFloat()
+        selected.forEach { stroke -> stroke.points.forEach { point -> val x=(point.x-cx)*scale; val y=(point.y-cy)*scale; point.x=cx+x*c-y*sn; point.y=cy+x*sn+y*c } }
+        persist(); invalidate()
+    }
     fun brushWidthOnScreen(): Float = brushWidthScreen
 
     fun setBrushWidth(value: Float) {
@@ -134,8 +158,10 @@ class InfiniteCanvasView(
         val save = canvas.save()
         canvas.translate(panX, panY)
         canvas.scale(zoom, zoom)
-        strokes.forEach { drawStroke(canvas, it) }
+        layers.filter { it.visible }.forEach { layer -> strokes.filter { it.layerId == layer.id }.forEach { drawStroke(canvas, it) } }
         activeStroke?.let { drawStroke(canvas, it) }
+        if (lassoPoints.size > 1) { val path=Path(); path.moveTo(lassoPoints[0].x, lassoPoints[0].y); lassoPoints.drop(1).forEach { path.lineTo(it.x,it.y) }; canvas.drawPath(path, selectionPaint) }
+        if (selected.isNotEmpty()) { val pts=selected.flatMap { it.points }; if (pts.isNotEmpty()) canvas.drawRect(pts.minOf { it.x },pts.minOf { it.y },pts.maxOf { it.x },pts.maxOf { it.y },selectionPaint) }
         canvas.restoreToCount(save)
     }
 
@@ -167,9 +193,10 @@ class InfiniteCanvasView(
             MotionEvent.ACTION_DOWN -> {
                 multiTouchGesture = false
                 val point = toWorld(event.x, event.y)
+                if (currentTool == Tool.LASSO) { lassoPoints.clear(); lassoPoints.add(point); selected.clear(); invalidate(); return true }
                 val widthWorld = (brushWidthScreen / zoom).coerceIn(0.000001f, 100000000f)
                 val actualWidth = if (currentTool == Tool.ERASER) widthWorld * 3f else widthWorld
-                activeStroke = Stroke(mutableListOf(point), brushColor, actualWidth, currentTool)
+                activeStroke = Stroke(mutableListOf(point), brushColor, actualWidth, currentTool, activeLayerId)
                 invalidate()
                 return true
             }
@@ -201,6 +228,7 @@ class InfiniteCanvasView(
                     previousMidY = midY
                     previousSpan = currentSpan
                 } else if (!multiTouchGesture) {
+                    if (currentTool == Tool.LASSO) { lassoPoints.add(toWorld(event.x, event.y)); invalidate(); return true }
                     val stroke = activeStroke ?: return true
                     for (i in 0 until event.historySize) {
                         appendPoint(stroke, toWorld(event.getHistoricalX(0, i), event.getHistoricalY(0, i)))
@@ -217,6 +245,12 @@ class InfiniteCanvasView(
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (currentTool == Tool.LASSO && lassoPoints.size >= 3) {
+                    strokes.filter { stroke -> layers.firstOrNull { it.id == stroke.layerId }?.visible != false }
+                        .filter { stroke -> stroke.points.any { point -> pointInPolygon(point, lassoPoints) } }
+                        .forEach { selected.add(it) }
+                    lassoPoints.clear()
+                }
                 activeStroke?.let { stroke ->
                     if (stroke.points.isNotEmpty()) {
                         strokes.add(stroke)
@@ -233,6 +267,15 @@ class InfiniteCanvasView(
             }
         }
         return true
+    }
+
+    private fun pointInPolygon(p: PointF, poly: List<PointF>): Boolean {
+        var inside = false; var j = poly.lastIndex
+        for (i in poly.indices) { val a=poly[i]; val b=poly[j]
+            if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x-a.x)*(p.y-a.y)/((b.y-a.y).takeIf { kotlin.math.abs(it)>0.000001f } ?: 0.000001f)+a.x) inside=!inside
+            j=i
+        }
+        return inside
     }
 
     private fun appendPoint(stroke: Stroke, point: PointF) {
@@ -263,6 +306,7 @@ class InfiniteCanvasView(
             item.put("color", stroke.color)
             item.put("width", stroke.width.toDouble())
             item.put("tool", stroke.tool.name)
+            item.put("layerId", stroke.layerId)
             val points = JSONArray()
             stroke.points.forEach { point ->
                 points.put(JSONArray().put(point.x.toDouble()).put(point.y.toDouble()))
@@ -271,6 +315,10 @@ class InfiniteCanvasView(
             array.put(item)
         }
         return JSONObject().apply {
+            val layerArray = JSONArray()
+            layers.forEach { layer -> layerArray.put(JSONObject().put("id",layer.id).put("name",layer.name).put("visible",layer.visible)) }
+            put("layers", layerArray)
+            put("activeLayerId", activeLayerId)
             put("strokes", array)
             put("zoom", zoom.toDouble())
             put("panX", panX.toDouble())
@@ -304,6 +352,13 @@ class InfiniteCanvasView(
         if (!storage.exists()) return
         runCatching {
             val root = JSONObject(storage.readText())
+            val layerArray = root.optJSONArray("layers")
+            if (layerArray != null && layerArray.length() > 0) {
+                layers.clear()
+                for (i in 0 until layerArray.length()) { val l=layerArray.getJSONObject(i); layers.add(CanvasLayer(l.optString("id","layer_"+i),l.optString("name","Layer "+(i+1)),l.optBoolean("visible",true))) }
+            }
+            activeLayerId = root.optString("activeLayerId", layers.first().id)
+            if (layers.none { it.id == activeLayerId }) activeLayerId = layers.first().id
             val array = root.optJSONArray("strokes") ?: JSONArray()
             for (i in 0 until array.length()) {
                 val item = array.getJSONObject(i)
@@ -317,7 +372,8 @@ class InfiniteCanvasView(
                     points,
                     item.optInt("color", brushColor),
                     item.optDouble("width", 4.2).toFloat(),
-                    runCatching { Tool.valueOf(item.optString("tool", "PEN")) }.getOrDefault(Tool.PEN)
+                    runCatching { Tool.valueOf(item.optString("tool", "PEN")) }.getOrDefault(Tool.PEN),
+                    item.optString("layerId", layers.first().id)
                 ))
             }
             zoom = root.optDouble("zoom", 1.0).toFloat().coerceIn(0.000001f, 1000000f)
