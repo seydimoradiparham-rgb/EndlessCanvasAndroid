@@ -150,9 +150,9 @@ class MainActivity : Activity() {
                 0 -> openProject(project)
                 1 -> renameProject(project)
                 2 -> {
-                    val copy = store.create(project.name + " copy")
-                    val source = store.fileFor(project.id)
-                    if (source.exists()) source.copyTo(store.fileFor(copy.id), overwrite = true)
+                    if (store.duplicate(project.id) == null) {
+                        Toast.makeText(this, "Could not duplicate project", Toast.LENGTH_SHORT).show()
+                    }
                     showHome()
                 }
                 3 -> AlertDialog.Builder(this).setTitle("Delete project?")
