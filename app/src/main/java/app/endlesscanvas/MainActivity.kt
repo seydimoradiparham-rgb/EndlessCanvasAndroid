@@ -341,10 +341,12 @@ class MainActivity : Activity() {
                     .putBoolean("haptics", haptics.isChecked).apply()
                 drawing.setPressureEnabled(pressure.isChecked)
                 drawing.setBrushSmoothing(smoothing.isChecked)
+                drawing.setPalmRejectionEnabled(palm.isChecked)
                 Toast.makeText(this, "Studio settings saved", Toast.LENGTH_SHORT).show()
             }.show()
         drawing.setPressureEnabled(prefs.getBoolean("pressure", true))
         drawing.setBrushSmoothing(prefs.getBoolean("smoothing", true))
+        drawing.setPalmRejectionEnabled(prefs.getBoolean("palm", true))
     }
 
     private fun layerManager(drawing: InfiniteCanvasView) {
