@@ -164,13 +164,13 @@ class InfiniteCanvasView(
         canvas.scale(zoom, zoom)
         layers.filter { it.visible }.forEach { layer -> strokes.filter { it.layerId == layer.id }.forEach { drawStroke(canvas, it) } }
         activeStroke?.let { drawStroke(canvas, it) }
+        if (lassoPoints.size > 1) { val path=Path(); path.moveTo(lassoPoints[0].x, lassoPoints[0].y); lassoPoints.drop(1).forEach { path.lineTo(it.x,it.y) }; canvas.drawPath(path, selectionPaint) }
+        if (selected.isNotEmpty()) { val pts=selected.flatMap { it.points }; if (pts.isNotEmpty()) canvas.drawRect(pts.minOf { it.x },pts.minOf { it.y },pts.maxOf { it.x },pts.maxOf { it.y },selectionPaint) }
+        canvas.restoreToCount(save)
         if (!hoverX.isNaN() && !hoverY.isNaN()) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(95, 105, 125); style = Paint.Style.STROKE; strokeWidth = 1.2f }
             canvas.drawCircle(hoverX, hoverY, 8f, p)
         }
-        if (lassoPoints.size > 1) { val path=Path(); path.moveTo(lassoPoints[0].x, lassoPoints[0].y); lassoPoints.drop(1).forEach { path.lineTo(it.x,it.y) }; canvas.drawPath(path, selectionPaint) }
-        if (selected.isNotEmpty()) { val pts=selected.flatMap { it.points }; if (pts.isNotEmpty()) canvas.drawRect(pts.minOf { it.x },pts.minOf { it.y },pts.maxOf { it.x },pts.maxOf { it.y },selectionPaint) }
-        canvas.restoreToCount(save)
     }
 
     private fun drawStroke(canvas: Canvas, stroke: Stroke) {
