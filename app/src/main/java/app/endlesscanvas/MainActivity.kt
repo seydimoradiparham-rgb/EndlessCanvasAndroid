@@ -285,7 +285,7 @@ class MainActivity : Activity() {
         }
         scroll.addView(list)
         AlertDialog.Builder(this).setTitle("Brush Studio · 16 presets")
-            .setView(scroll, dp(14), dp(4), dp(14), dp(4))
+            .setView(scroll)
             .setNegativeButton("Close", null).show()
     }
 
